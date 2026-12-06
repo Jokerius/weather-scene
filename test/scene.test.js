@@ -1,5 +1,8 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import path from 'node:path';
 import { plan, sunTimes, moonPhase, toInstant, fromOpenMeteo } from '../src/weather-scene.js';
 
 const MIN = 60_000;
@@ -68,9 +71,13 @@ test('plan: the southern hemisphere has its own seasons and sees the moon mirror
   assert.equal(plan({ ...LVIV, time: '2026-12-25T23:30' }, {}, half).body.mirror, false);
 });
 
-test('plan: wind from the west blows to the right, from the east to the left', () => {
-  assert.equal(plan({ ...LVIV, wind: 30, windDirection: 270 }, {}, half).sign, 1);
-  assert.equal(plan({ ...LVIV, wind: 30, windDirection: 90 }, {}, half).sign, -1);
+test('plan: the scene faces the equator: the sun and the wind go the way they look from there', () => {
+  const x = (place, time) => plan({ ...place, code: 0, time }, {}, half).body.x;
+  assert.ok(x(LVIV, '2026-06-15T09:00') < x(LVIV, '2026-06-15T17:00')); // facing south, the east is on the left
+  assert.ok(x(SYDNEY, '2026-12-15T09:00') > x(SYDNEY, '2026-12-15T17:00'));
+  const side = (place, windDirection) => plan({ ...place, wind: 30, windDirection }, {}, half).sign;
+  assert.deepEqual([side(LVIV, 270), side(LVIV, 90)], [-1, 1]);
+  assert.deepEqual([side(SYDNEY, 270), side(SYDNEY, 90)], [1, -1]);
 });
 
 test('plan: counts grow with the size and never reach zero for what is there', () => {
@@ -84,7 +91,7 @@ test('plan: counts grow with the size and never reach zero for what is there', (
   assert.ok(wide.clouds > card.clouds && small.clouds >= 1);
 });
 
-test('plan: storm with hail, freezing rain, fog, heat, frost, autumn leaves, winter snow on the ground', () => {
+test('plan: storm with hail, freezing rain, fog, heat, frost, autumn leaves, fireflies, winter snow on the ground', () => {
   const base = { ...LVIV, temp: 10, wind: 10, time: '2026-10-10T12:00' };
   const storm = plan({ ...base, code: 96 }, {}, half);
   assert.deepEqual([storm.thunder, storm.hail, storm.precip.kind, storm.precip.level], [true, true, 'rain', 3]);
@@ -93,6 +100,7 @@ test('plan: storm with hail, freezing rain, fog, heat, frost, autumn leaves, win
   assert.equal(plan({ ...base, code: 0, temp: 30 }, {}, half).heat, true);
   assert.equal(plan({ ...base, code: 1, temp: -16 }, {}, half).frost, 6);
   assert.deepEqual(plan({ ...base, code: 1 }, {}, half).extra, { kind: 'leaves', count: 4 });
+  assert.deepEqual(plan({ ...LVIV, code: 0, temp: 20, time: '2026-07-15T23:30' }, {}, half).extra, { kind: 'fireflies', count: 7 });
   assert.equal(plan({ ...LVIV, temp: -2, code: 73, time: '2026-12-06T12:00' }, {}, half).drifts, true);
 });
 
@@ -113,10 +121,17 @@ test('plan: with nothing given, a clear sky at this moment; weather adds to it; 
   assert.equal(bare.clouds, 0);
   assert.equal(bare.precip, null);
   assert.ok(plan({ code: 2 }, {}, half).clouds > 0);
-  for (const time of ['2026-13-45T10:00Z', NaN, new Date('x')]) {
+  for (const time of ['2026-13-45T10:00Z', NaN, new Date('x'), 'soon']) {
     assert.equal(toInstant(time), null, String(time));
     const p = plan({ time }, {}, half);
     assert.ok(Number.isFinite(p.body.x) && Number.isFinite(p.body.y) && p.season, String(time));
+    mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 6, 15, 10) });
+    try {
+      const pinned = plan({ ...LVIV, time }, {}, half);
+      assert.deepEqual([pinned.season, pinned.phase, pinned.hour], ['summer', 'day', 12], String(time));
+    } finally {
+      mock.timers.reset();
+    }
   }
 });
 
@@ -137,7 +152,26 @@ test('toInstant: unix seconds or ms as a string of digits, as an attribute gives
   assert.equal(toInstant(' 1765000000000 '), 1765000000000);
 });
 
-test('element: importing it without a DOM does not throw', async () => {
+test('element: importing it without a DOM does not throw; attributes become conditions', async () => {
   const { WeatherSceneElement } = await import('../src/element.js');
-  assert.equal(typeof WeatherSceneElement, 'function');
+  const attrs = { 'wind-direction': '270', 'utc-offset': '7200', code: ' ', time: '' };
+  const el = new WeatherSceneElement();
+  el.getAttribute = (name) => attrs[name] ?? null;
+  const c = el.conditions();
+  assert.deepEqual([c.windDirection, c.utcOffset, c.code, c.temp, c.time, c.sunrise], [270, 7200, undefined, undefined, '', undefined]);
+});
+
+test('demo server: a folder without its slash redirects; nothing outside demo/ and src/ is served', async (t) => {
+  const server = spawn(process.execPath, [path.join(import.meta.dirname, '../scripts/serve.js')], { env: { ...process.env, PORT: '0' } });
+  t.after(() => server.kill());
+  const [line] = await once(server.stdout, 'data');
+  const base = String(line).match(/http:\S+/)[0];
+  const get = async (url) => {
+    const r = await fetch(new URL(url, base), { redirect: 'manual' });
+    return [r.status, r.headers.get('location')];
+  };
+  assert.deepEqual(await get('/'), [302, '/demo/']);
+  assert.deepEqual(await get('/demo'), [302, '/demo/']);
+  assert.deepEqual(await get('/src/element.js'), [200, null]);
+  for (const url of ['/.git/config', '/demo-x', '/demo/..%2fpackage.json']) assert.deepEqual(await get(url), [403, null], url);
 });

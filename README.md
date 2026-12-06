@@ -71,16 +71,19 @@ Keep Open-Meteo's default units (Celsius, km/h).
 |---|---|---|
 | `temp` | air temperature, Celsius | 10 |
 | `wind` | wind speed, km/h | 0 |
-| `windDirection` | where the wind comes from, degrees; 270 (west) blows to the right | random |
+| `windDirection` | where the wind comes from, degrees; the scene faces the equator, so 270 (west) blows to the left in the north and to the right in the south | random |
 | `code` | WMO weather code, as Open-Meteo returns it: 0 clear to 99 thunderstorm with hail | none: a clear sky |
 | `time` | the moment to show | the clock, followed live |
 | `sunrise`, `sunset` | when the sun rises and sets; used on their own day only | worked out from `lat` and `lon` |
-| `lat` | latitude, north positive; sets the sun's arc, and below 0 the seasons flip | 50: set `lat` and `lon` for a place far from 50N, the season and the length of the day come from them |
+| `lat` | latitude, north positive; sets the sun's arc, and below 0 the seasons flip and the sun crosses from right to left | 50: set `lat` and `lon` for a place far from 50N, the season and the length of the day come from them |
 | `lon` | longitude, east positive | from `utcOffset` when given, else the browser's time zone |
 | `utcOffset` | the place's UTC offset in seconds, for local clock times | the browser's |
 
 Every condition is optional. `<weather-scene></weather-scene>` alone shows a clear sky on this
-browser's clock, and each condition you add changes the scene.
+browser's clock. The weather code adds clouds, rain, snow, fog, frost or a storm. The temperature adds
+frost at -5 C or below, snow on the ground in winter at 1 C or below, heat haze from 27 C and fireflies
+on a summer night from 12 C. The wind moves the clouds, rain, snow, birds and autumn leaves, and from
+20 km/h it adds streaks, so a light wind on a clear winter sky shows nothing.
 
 A moment is a `Date`, unix seconds or milliseconds (a number or a string of digits), an ISO string with a zone, or a local clock
 time (`"08:06"`, `"2026-12-06T08:06"`) on the place's clock when `utcOffset` is given.

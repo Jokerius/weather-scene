@@ -137,9 +137,11 @@ export function plan(c = {}, size = {}, rand = Math.random) {
     }
   }
   const high = clamp((90 - Math.abs(lat - sun.decl)) / 70);
+  // the sky seen facing the equator: the east is on the left in the north and on the right in the south
+  const across = (k) => (lat < 0 ? 0.9 - 0.8 * k : 0.1 + 0.8 * k);
   const body = phase === 'night'
-    ? { kind: 'moon', x: 0.1 + 0.8 * clamp(f), y: 1 - Math.sin(Math.PI * clamp(f)) * 0.6, phase: moonPhase(now), mirror: lat < 0 }
-    : { kind: 'sun', x: 0.1 + 0.8 * clamp(f), y: Math.min(1.15, 1 - Math.sin(Math.PI * f) * 0.85 * high) };
+    ? { kind: 'moon', x: across(clamp(f)), y: 1 - Math.sin(Math.PI * clamp(f)) * 0.6, phase: moonPhase(now), mirror: lat < 0 }
+    : { kind: 'sun', x: across(clamp(f)), y: Math.min(1.15, 1 - Math.sin(Math.PI * f) * 0.85 * high) };
 
   const local = parts(now, offset);
   const season = SEASONS[(local.mo + (lat < 0 ? 6 : 0)) % 12];
@@ -155,9 +157,10 @@ export function plan(c = {}, size = {}, rand = Math.random) {
   const baseClouds = code >= 95 ? 5 : kind ? 4 : FOG.has(code) ? 1 : [0, 1, 2, 4][code] ?? 2;
   const clouds = baseClouds && Math.max(1, scale(baseClouds, wide, 14));
   body.faint = baseClouds >= 4;
-  // the direction the wind comes from: from the west it blows to the right
+  // the direction the wind comes from; a wind from the east side blows away from the east, which is
+  // on the left in the north (facing south) and on the right in the south
   const windFrom = num(c.windDirection, null);
-  const sign = windFrom != null ? (Math.sin(windFrom * RAD) > 0 ? -1 : 1) : rand() < 0.5 ? -1 : 1;
+  const sign = windFrom != null ? ((Math.sin(windFrom * RAD) > 0) === (lat >= 0) ? 1 : -1) : rand() < 0.5 ? -1 : 1;
 
   let extra = null;
   if ((season === 'spring' || season === 'summer') && phase === 'day' && !kind && baseClouds <= 2) {
@@ -459,7 +462,8 @@ export function mount(el, conditions = {}, options = {}) {
   let resizing;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const motion = () => (opt.motion === 'auto' ? !reduce.matches : Boolean(opt.motion));
-  const sync = () => setPlaying(el, motion() && !paused && inView && !document.hidden);
+  // a destroyed handle leaves the element alone: it may hold a newer scene by now
+  const sync = () => { if (alive) setPlaying(el, motion() && !paused && inView && !document.hidden); };
   const draw = (force = false) => {
     if (!alive) return;
     const size = { width: el.clientWidth, height: el.clientHeight };
@@ -469,6 +473,7 @@ export function mount(el, conditions = {}, options = {}) {
     const k = JSON.stringify([{ ...p, body: p.body.kind }, size, motion()]);
     if (!force && k === key) return;
     key = k;
+    if (opt.styles) adoptStyles(el.getRootNode()); // the element may have been attached or moved since mount
     drawScene(el, c, { motion: motion(), random: opt.random });
     sync();
   };
@@ -505,6 +510,7 @@ export function mount(el, conditions = {}, options = {}) {
       sync();
     },
     destroy() {
+      if (!alive) return;
       alive = false;
       clearInterval(clock);
       clearTimeout(resizing);

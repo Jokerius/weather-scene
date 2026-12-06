@@ -6,7 +6,7 @@ export interface Conditions {
   temp?: number;
   /** Wind speed in km/h. */
   wind?: number;
-  /** The direction the wind comes from, in degrees (270: from the west, blowing to the right). Random when not given. */
+  /** The direction the wind comes from, in degrees. The scene faces the equator, so a wind from the west (270) blows to the left in the north and to the right in the south. Random when not given. */
   windDirection?: number;
   /** WMO weather code, as Open-Meteo returns it (0 clear ... 99 thunderstorm with hail). Default: a clear sky. */
   code?: number;
@@ -15,7 +15,7 @@ export interface Conditions {
   /** Sunrise and sunset, used on their own day only; worked out from lat/lon when not given and on other days. */
   sunrise?: Moment;
   sunset?: Moment;
-  /** Latitude in degrees, north positive. Default 50. Sets the sun's arc and, below 0, flips the seasons. */
+  /** Latitude in degrees, north positive. Default 50. Sets the sun's arc; below 0 it flips the seasons and the sun crosses from right to left. */
   lat?: number;
   /** Longitude in degrees, east positive. Default: from utcOffset when given, else from this browser's time zone. */
   lon?: number;
