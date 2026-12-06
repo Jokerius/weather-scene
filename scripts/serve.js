@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
+const SERVED = ['demo', 'src'].map((dir) => path.join(ROOT, dir) + path.sep);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const port = Number(process.env.PORT) || 8080;
 
@@ -16,7 +17,8 @@ http.createServer(async (req, res) => {
   } catch {
     return res.writeHead(400).end('bad url'); // a stray % in the URL
   }
-  if (!file.startsWith(ROOT + path.sep)) return res.writeHead(403).end();
+  // only what the demo loads: never .git or other files of the repository
+  if (!SERVED.some((dir) => file.startsWith(dir))) return res.writeHead(403).end();
   let body;
   try {
     body = await fs.readFile(file);

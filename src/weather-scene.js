@@ -23,6 +23,9 @@ const MODERATE = new Set([53, 63, 73, 77, 81]);
 const HEAVY = new Set([55, 57, 65, 67, 75, 82, 86, 95, 96, 99]);
 const SEASONS = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 const TWILIGHT_MS = 40 * 60_000;
+// the card size the counts and speeds are tuned for; a bigger scene gets more and slower things
+const REF_W = 290;
+const REF_H = 128;
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const num = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
@@ -66,15 +69,17 @@ function parts(ms, offset) {
 }
 
 /**
- * A moment as a ms timestamp: a Date, unix seconds or ms, an ISO string with a zone, or a local clock
- * time ("HH:MM" or "YYYY-MM-DDTHH:MM") on the place's clock (offset in seconds) or this browser's.
+ * A moment as a ms timestamp: a Date, unix seconds or ms (a number or a string of digits), an ISO
+ * string with a zone, or a local clock time ("HH:MM" or "YYYY-MM-DDTHH:MM") on the place's clock
+ * (offset in seconds) or this browser's.
  */
 export function toInstant(v, ref = Date.now(), offset = null) {
   if (v == null || v === '') return null;
-  if (v instanceof Date) return v.getTime();
-  if (typeof v === 'number') return v < 1e11 ? v * 1000 : v;
+  if (v instanceof Date) return num(v.getTime(), null);
+  if (typeof v === 'number') return num(v < 1e11 ? v * 1000 : v, null);
   const s = String(v).trim();
-  if (/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(s)) return Date.parse(s);
+  if (/^\d+$/.test(s)) return toInstant(Number(s)); // an attribute holds unix seconds or ms as text
+  if (/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(s)) return num(Date.parse(s), null);
   const m = /^(?:(\d{4})-(\d\d)-(\d\d)[T ])?(\d\d?):(\d\d)/.exec(s);
   if (!m) return null;
   const p = parts(ref, offset);
@@ -103,17 +108,18 @@ export function fromOpenMeteo(r) {
  * top, 1 being the horizon. Counts grow with the size.
  */
 export function plan(c = {}, size = {}, rand = Math.random) {
-  const W = size.width || 290;
-  const H = size.height || 128;
+  const W = size.width || REF_W;
+  const H = size.height || REF_H;
   const offset = num(c.utcOffset, null);
   const now = toInstant(c.time, Date.now(), offset) ?? Date.now();
   const lat = num(c.lat, 50);
-  // without a longitude the place is taken to be in this time zone: off by up to about half an hour
+  // without a longitude, the one the UTC offset gives: summer time and wide time zones put it an hour or more off
   const lon = num(c.lon, offset != null ? offset / 240 : -new Date(now).getTimezoneOffset() / 4);
   const sun = sunTimes(now, lat, lon);
   let rise = toInstant(c.sunrise, now, offset);
   let set = toInstant(c.sunset, now, offset);
-  if (rise == null || set == null) ({ rise, set } = sun);
+  const otherDay = rise != null && set != null && Math.abs((rise + set) / 2 - sun.noon) > DAY_MS / 2;
+  if (rise == null || set == null || otherDay) ({ rise, set } = sun); // given times hold for their own day only
 
   let phase;
   let f;
@@ -137,20 +143,21 @@ export function plan(c = {}, size = {}, rand = Math.random) {
 
   const local = parts(now, offset);
   const season = SEASONS[(local.mo + (lat < 0 ? 6 : 0)) % 12];
-  const code = c.code;
+  const code = num(c.code, 0); // no weather given: a clear sky
   const temp = num(c.temp, 10);
   const windKmh = num(c.wind, 0);
   const kind = DRIZZLE.has(code) ? 'drizzle' : RAIN.has(code) ? 'rain' : SNOW.has(code) ? 'snow' : null;
   const level = HEAVY.has(code) ? 3 : MODERATE.has(code) ? 2 : 1;
   const wind = windKmh < 8 ? 0 : windKmh < 20 ? 1 : windKmh < 38 ? 2 : 3;
-  const area = clamp((W * H) / 37_000, 0.35, 4);
-  const wide = clamp(W / 290, 0.5, 3.5);
+  const area = clamp((W * H) / (REF_W * REF_H), 0.35, 4);
+  const wide = clamp(W / REF_W, 0.5, 3.5);
   const scale = (base, k, max) => Math.min(max, Math.round(base * k));
   const baseClouds = code >= 95 ? 5 : kind ? 4 : FOG.has(code) ? 1 : [0, 1, 2, 4][code] ?? 2;
   const clouds = baseClouds && Math.max(1, scale(baseClouds, wide, 14));
   body.faint = baseClouds >= 4;
   // the direction the wind comes from: from the west it blows to the right
-  const sign = typeof c.windDirection === 'number' ? (Math.sin(c.windDirection * RAD) > 0 ? -1 : 1) : rand() < 0.5 ? -1 : 1;
+  const windFrom = num(c.windDirection, null);
+  const sign = windFrom != null ? (Math.sin(windFrom * RAD) > 0 ? -1 : 1) : rand() < 0.5 ? -1 : 1;
 
   let extra = null;
   if ((season === 'spring' || season === 'summer') && phase === 'day' && !kind && baseClouds <= 2) {
@@ -175,7 +182,7 @@ export function plan(c = {}, size = {}, rand = Math.random) {
     precip: kind && { kind, level, count: scale(basePrecip, area, 140) },
     hail: code === 96 || code === 99,
     thunder: code >= 95,
-    fog: FOG.has(code) ? Math.round(4 * clamp(H / 128, 1, 2.5)) : 0,
+    fog: FOG.has(code) ? Math.round(4 * clamp(H / REF_H, 1, 2.5)) : 0,
     streaks: wind >= 2 && !FOG.has(code) ? scale(wind === 3 ? 6 : 3, wide, 16) : 0,
     stars: scale(baseStars, area, 60),
     frost: scale(baseFrost, wide, 10),
@@ -213,6 +220,8 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
   const p = plan(c, { width: W, height: H }, random);
   const r = (a, b) => a + random() * (b - a);
   const S = H - 8; // the sky ends at the ground line
+  const slowW = Math.max(1, W / REF_W); // a wider scene: the same speed across the screen
+  const slowS = Math.max(1, S / (REF_H - 8)); // a taller sky: the same falling speed
   const t = (x, y, more = '') => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${more}`;
   const add = (parent, cls, html = '', x = 0, y = 0) => {
     const e = document.createElement('i');
@@ -278,7 +287,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
     // a smaller cloud is farther away, so it moves slower; a wider scene takes longer to cross
     // spread along the way with some jitter, so the clouds do not bunch up
     loop(cloud, [{ transform: t(a, y) }, { transform: t(b, y) }], {
-      duration: [150, 90, 45, 24][p.wind] * 1000 * r(0.8, 1.2) * (1.1 / s) * Math.max(1, W / 290),
+      duration: [150, 90, 45, 24][p.wind] * 1000 * r(0.8, 1.2) * (1.1 / s) * slowW,
       iterationStart: (i + r(0.15, 0.85)) / p.clouds,
     });
   }
@@ -289,7 +298,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
       const [a, b] = dir > 0 ? [-16, W + 4] : [W + 4, -16];
       const bird = add(sky, 'ws-bird');
       const wings = add(bird, 'ws-wings', svg(12, 5, '<path d="M0 4Q3 0 6 4Q9 0 12 4"/>'));
-      loop(bird, [{ transform: t(a, y) }, { transform: t(b, y + r(-10, 10)) }], { duration: r(16_000, 26_000) * Math.max(1, W / 290) });
+      loop(bird, [{ transform: t(a, y) }, { transform: t(b, y + r(-10, 10)) }], { duration: r(16_000, 26_000) * slowW });
       loop(wings, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.3)' }], { duration: r(350, 500), direction: 'alternate' });
     }
   }
@@ -309,7 +318,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
     const rot = ` rotate(${-angle}deg)`; // the drop leans the way it falls
     for (let i = 0; i < pr.count; i++) {
       const x = r(Math.min(0, -dx), Math.max(W, W - dx));
-      const duration = (pr.kind === 'drizzle' ? r(1100, 1500) : [0, r(800, 1000), r(650, 850), r(500, 650)][pr.level]) * Math.max(1, S / 120);
+      const duration = (pr.kind === 'drizzle' ? r(1100, 1500) : [0, r(800, 1000), r(650, 850), r(500, 650)][pr.level]) * slowS;
       loop(add(sky, `ws-drop${pr.kind === 'drizzle' ? ' drizzle' : ''}`), [{ transform: t(x, -12, rot) }, { transform: t(x + dx, S, rot) }], { duration });
     }
   }
@@ -323,7 +332,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
       const x = r(Math.min(0, -drift), Math.max(W, W - drift));
       const sway = p.hail ? 0 : r(4, 10);
       const frames = [0, 0.25, 0.5, 0.75, 1].map((k, j) => ({ transform: t(x + drift * k + [0, sway, 0, -sway, 0][j], -6 + (S + 8) * k) }));
-      loop(flake, frames, { duration: (p.hail ? r(700, 900) : [9000, 8000, 6000, 4000][p.wind] * r(0.8, 1.3)) * Math.max(1, S / 120) });
+      loop(flake, frames, { duration: (p.hail ? r(700, 900) : [9000, 8000, 6000, 4000][p.wind] * r(0.8, 1.3)) * slowS });
     }
   }
 
@@ -335,7 +344,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
       const sway = r(6, 16);
       const turn = random() < 0.5 ? -1 : 1;
       const frames = [0, 1 / 3, 2 / 3, 1].map((k, j) => ({ transform: t(x + drift * k + [0, sway, -sway, 0][j], -8 + (S + 8) * k, ` rotate(${Math.round(360 * k * turn)}deg)`) }));
-      loop(leaf, frames, { duration: (r(8000, 13_000) / (1 + p.wind * 0.4)) * Math.max(1, S / 120) });
+      loop(leaf, frames, { duration: (r(8000, 13_000) / (1 + p.wind * 0.4)) * slowS });
     }
   }
 
@@ -346,7 +355,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
     // the path runs past both edges, so a streak is off screen for part of its loop
     const [a, b] = dir > 0 ? [-W * 0.6, W * 1.2] : [W * 1.2, -W * 0.6];
     loop(streak, [{ transform: t(a, y), opacity: 0 }, { opacity: 0.7, offset: 0.4 }, { opacity: 0.7, offset: 0.6 }, { transform: t(b, y), opacity: 0 }],
-      { duration: (p.wind === 3 ? r(800, 1200) : r(1400, 2000)) * Math.max(1, W / 290) });
+      { duration: (p.wind === 3 ? r(800, 1200) : r(1400, 2000)) * slowW });
   }
 
   if (p.extra?.kind === 'fireflies') {
@@ -360,7 +369,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
   }
 
   if (p.heat) {
-    for (let i = 0; i < Math.max(3, Math.round(3 * (W / 290))); i++) {
+    for (let i = 0; i < Math.max(3, Math.round(3 * (W / REF_W))); i++) {
       const x = r(0, W - 40);
       loop(add(sky, 'ws-haze', svg(40, 8, '<path d="M0 4Q5 0 10 4T20 4T30 4T40 4"/>')),
         [{ transform: t(x, S - 6), opacity: 0 }, { opacity: 0.6, offset: 0.5 }, { transform: t(x, S - 26), opacity: 0 }], { duration: r(3000, 5000) });
@@ -446,25 +455,34 @@ export function mount(el, conditions = {}, options = {}) {
   let key = '';
   let paused = false;
   let inView = true;
+  let alive = true;
+  let resizing;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const motion = () => (opt.motion === 'auto' ? !reduce.matches : Boolean(opt.motion));
   const sync = () => setPlaying(el, motion() && !paused && inView && !document.hidden);
   const draw = (force = false) => {
+    if (!alive) return;
     const size = { width: el.clientWidth, height: el.clientHeight };
     const p = plan(c, size, () => 0.5);
-    const k = [p.phase, p.season, p.hour, p.wind, p.sign, p.clouds, p.precip?.kind, p.precip?.level, p.thunder, p.fog, p.frost, p.heat, p.rays, p.extra?.kind, size.width, size.height, motion()].join('|');
+    // the whole plan except where the sun or moon stands, which moves every minute; the fixed random
+    // keeps a random wind side or bird count from counting as a change
+    const k = JSON.stringify([{ ...p, body: p.body.kind }, size, motion()]);
     if (!force && k === key) return;
     key = k;
     drawScene(el, c, { motion: motion(), random: opt.random });
     sync();
   };
-  const onResize = new ResizeObserver(() => draw());
+  // one redraw once the size stops changing, not one per frame of a window drag
+  const onResize = new ResizeObserver(() => {
+    clearTimeout(resizing);
+    resizing = setTimeout(draw, 100);
+  });
   const onView = new IntersectionObserver((entries) => {
     inView = entries.at(-1).isIntersecting;
     sync();
   });
   const onMotion = () => draw(true);
-  const clock = setInterval(() => { if (c.time == null) draw(); }, 60_000);
+  const clock = setInterval(() => { if (toInstant(c.time) == null) draw(); }, 60_000); // plan uses now then
   onResize.observe(el);
   onView.observe(el);
   document.addEventListener('visibilitychange', sync);
@@ -487,7 +505,9 @@ export function mount(el, conditions = {}, options = {}) {
       sync();
     },
     destroy() {
+      alive = false;
       clearInterval(clock);
+      clearTimeout(resizing);
       onResize.disconnect();
       onView.disconnect();
       document.removeEventListener('visibilitychange', sync);

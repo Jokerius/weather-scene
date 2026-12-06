@@ -1,6 +1,7 @@
 /**
  * <weather-scene temp="3" wind="12" wind-direction="270" code="61" lat="49.84" lon="24.03">
- * Importing this file defines the element. It has no shadow root, so the page's CSS variables
+ * Importing this file defines the element where the browser has custom elements; on a server it
+ * only loads. It has no shadow root, so the page's CSS variables
  * (--ws-line, --ws-sun, ...) reach it like any other element. Default size: block, 140px high.
  */
 import { mount } from './weather-scene.js';
@@ -9,7 +10,8 @@ const NUMBERS = ['temp', 'wind', 'wind-direction', 'code', 'lat', 'lon', 'utc-of
 const STRINGS = ['time', 'sunrise', 'sunset'];
 const camel = (name) => name.replace(/-(\w)/g, (_, ch) => ch.toUpperCase());
 
-export class WeatherSceneElement extends HTMLElement {
+// a plain class where there is no DOM (server-side rendering, Node), so the import does not throw
+export class WeatherSceneElement extends (globalThis.HTMLElement ?? class {}) {
   static observedAttributes = [...NUMBERS, ...STRINGS];
   #scene = null;
 
@@ -43,4 +45,4 @@ export class WeatherSceneElement extends HTMLElement {
   }
 }
 
-if (!customElements.get('weather-scene')) customElements.define('weather-scene', WeatherSceneElement);
+if (globalThis.customElements && !customElements.get('weather-scene')) customElements.define('weather-scene', WeatherSceneElement);

@@ -11,11 +11,14 @@ each time.
 - Only transform and opacity animate, through Web Animations, so the browser runs the scene on the
   compositor without repainting. It pauses while the tab is hidden or the scene is off screen, and
   it is a still picture when the system asks for reduced motion.
-- Works under a strict content security policy: the stylesheet is a constructed stylesheet, not an
-  inline style.
+- Works under a strict `style-src 'self'` content security policy: the stylesheet is a constructed
+  stylesheet, not an inline style. A page that requires Trusted Types blocks it: the SVG parts are
+  set with `innerHTML`.
 - Takes an Open-Meteo response as it is.
 
-Demo: `npm run demo`, then open http://127.0.0.1:8080/.
+Demo: https://jokerius.github.io/weather-scene/demo/
+
+To run it locally: `npm run demo`, then open http://127.0.0.1:8080/ (`PORT=8091 npm run demo` for another port).
 
 ## Install
 
@@ -38,12 +41,17 @@ The element needs a size, for example `height: 140px`. Its children belong to th
 
 ### As an element
 
+```js
+import 'weather-scene/element'; // in your own module script
+```
+
 ```html
-<script type="module">import 'weather-scene/element';</script>
 <weather-scene temp="3" wind="12" wind-direction="270" code="61" lat="49.84" lon="24.03"></weather-scene>
 ```
 
-The element is 140 px high by default. Changing an attribute updates the scene.
+The bare name needs a bundler or an import map. On a server (SSR) the import defines nothing and
+does not throw. The element is 140 px high by default. Changing an attribute updates the scene,
+and `el.scene` is the mounted scene (`update`, `redraw`, `pause`, `play`) while it is on the page.
 
 ### With Open-Meteo
 
@@ -64,14 +72,17 @@ Keep Open-Meteo's default units (Celsius, km/h).
 | `temp` | air temperature, Celsius | 10 |
 | `wind` | wind speed, km/h | 0 |
 | `windDirection` | where the wind comes from, degrees; 270 (west) blows to the right | random |
-| `code` | WMO weather code, as Open-Meteo returns it: 0 clear to 99 thunderstorm with hail | none: a few clouds |
+| `code` | WMO weather code, as Open-Meteo returns it: 0 clear to 99 thunderstorm with hail | none: a clear sky |
 | `time` | the moment to show | the clock, followed live |
-| `sunrise`, `sunset` | when the sun rises and sets | worked out from `lat` and `lon` |
-| `lat` | latitude, north positive; sets the sun's arc, and below 0 the seasons flip | 50 |
-| `lon` | longitude, east positive | from the browser's time zone |
+| `sunrise`, `sunset` | when the sun rises and sets; used on their own day only | worked out from `lat` and `lon` |
+| `lat` | latitude, north positive; sets the sun's arc, and below 0 the seasons flip | 50: set `lat` and `lon` for a place far from 50N, the season and the length of the day come from them |
+| `lon` | longitude, east positive | from `utcOffset` when given, else the browser's time zone |
 | `utcOffset` | the place's UTC offset in seconds, for local clock times | the browser's |
 
-A moment is a `Date`, unix seconds or milliseconds, an ISO string with a zone, or a local clock
+Every condition is optional. `<weather-scene></weather-scene>` alone shows a clear sky on this
+browser's clock, and each condition you add changes the scene.
+
+A moment is a `Date`, unix seconds or milliseconds (a number or a string of digits), an ISO string with a zone, or a local clock
 time (`"08:06"`, `"2026-12-06T08:06"`) on the place's clock when `utcOffset` is given.
 
 ## Options
@@ -80,7 +91,7 @@ The third argument of `mount`:
 
 | Name | Meaning | Default |
 |---|---|---|
-| `motion` | `'auto'` follows `prefers-reduced-motion`; `false` draws a still picture | `'auto'` |
+| `motion` | `'auto'` follows `prefers-reduced-motion`; `true` animates even under reduced motion; `false` draws a still picture | `'auto'` |
 | `styles` | adopt the stylesheet into the element's document or shadow root | `true` |
 | `random` | a function like `Math.random`, for a repeatable scene | `Math.random` |
 
@@ -106,7 +117,9 @@ CSS variables, set on the element or on any parent:
 
 - `plan(conditions, { width, height })` says what a scene of that size shows, without the DOM.
 - `drawScene(el, conditions, { motion, random })` builds one scene and returns its plan.
-- `sunTimes(time, lat, lon)`, `moonPhase(time)`, `toInstant(value)`, and `css`, the stylesheet text.
+- `setPlaying(el, on)` pauses or restarts every animation of a scene.
+- `sunTimes(time, lat, lon)` and `moonPhase(time)`, with `time` a `Date` or milliseconds;
+  `toInstant(value)`, and `css`, the stylesheet text.
 
 ## Browsers
 

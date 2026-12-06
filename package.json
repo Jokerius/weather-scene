@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "description": "A small animated weather scene from temperature, wind, weather code, time of day and season. No dependencies; only transform and opacity animate.",
   "type": "module",
+  "main": "./src/weather-scene.js",
+  "types": "./src/weather-scene.d.ts",
   "exports": {
     ".": {
       "types": "./src/weather-scene.d.ts",

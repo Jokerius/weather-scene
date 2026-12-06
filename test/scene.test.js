@@ -107,3 +107,37 @@ test('fromOpenMeteo: the fields of a forecast response', () => {
     lat: 49.84, lon: 24.03, utcOffset: 7200,
   });
 });
+
+test('plan: with nothing given, a clear sky at this moment; weather adds to it; a bad time means now', () => {
+  const bare = plan({}, {}, half);
+  assert.equal(bare.clouds, 0);
+  assert.equal(bare.precip, null);
+  assert.ok(plan({ code: 2 }, {}, half).clouds > 0);
+  for (const time of ['2026-13-45T10:00Z', NaN, new Date('x')]) {
+    assert.equal(toInstant(time), null, String(time));
+    const p = plan({ time }, {}, half);
+    assert.ok(Number.isFinite(p.body.x) && Number.isFinite(p.body.y) && p.season, String(time));
+  }
+});
+
+test('plan: given sunrise and sunset count on their own day only; the next day uses worked-out times', () => {
+  const given = { ...LVIV, sunrise: '2026-12-06T08:06', sunset: '2026-12-06T16:23' };
+  assert.equal(plan({ ...given, time: '2026-12-07T12:00' }, {}, half).phase, 'day');
+  assert.equal(plan({ ...given, time: '2026-12-07T01:00' }, {}, half).phase, 'night');
+  assert.equal(plan({ ...given, time: '2026-12-13T12:00' }, {}, half).phase, 'day');
+});
+
+test('plan: a wind direction that is not a number blows to a random side', () => {
+  assert.equal(plan({ ...LVIV, wind: 30, windDirection: NaN }, {}, () => 0.9).sign, 1);
+  assert.equal(plan({ ...LVIV, wind: 30, windDirection: NaN }, {}, () => 0.1).sign, -1);
+});
+
+test('toInstant: unix seconds or ms as a string of digits, as an attribute gives them', () => {
+  assert.equal(toInstant('1765000000'), 1765000000000);
+  assert.equal(toInstant(' 1765000000000 '), 1765000000000);
+});
+
+test('element: importing it without a DOM does not throw', async () => {
+  const { WeatherSceneElement } = await import('../src/element.js');
+  assert.equal(typeof WeatherSceneElement, 'function');
+});
