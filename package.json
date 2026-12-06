@@ -1,0 +1,36 @@
+{
+  "name": "weather-scene",
+  "version": "0.1.0",
+  "description": "A small animated weather scene from temperature, wind, weather code, time of day and season. No dependencies; only transform and opacity animate.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/weather-scene.d.ts",
+      "default": "./src/weather-scene.js"
+    },
+    "./element": {
+      "types": "./src/element.d.ts",
+      "default": "./src/element.js"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": [
+    "./src/element.js"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node scripts/serve.js"
+  },
+  "keywords": [
+    "weather",
+    "animation",
+    "web-animations",
+    "open-meteo",
+    "web-component",
+    "widget"
+  ],
+  "author": "Oleksiy Leshchenko",
+  "license": "MIT"
+}

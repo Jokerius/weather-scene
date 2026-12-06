@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- strict on purpose: the library has to work without inline styles -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>weather-scene</title>
+  <link rel="stylesheet" href="demo.css">
+  <script type="module" src="demo.js"></script>
+</head>
+<body>
+  <header>
+    <h1>weather-scene</h1>
+    <p>A small animated weather scene from the temperature, wind, weather code, time of day and season.
+      No dependencies; only transform and opacity animate.</p>
+  </header>
+  <main>
+    <section class="stage" aria-label="Scenes">
+      <div id="big" class="scene big"></div>
+      <div class="cards">
+        <div class="card dark">
+          <div class="card-text"><b class="temp"></b><span class="what"></span></div>
+          <div class="scene small"></div>
+        </div>
+        <div class="card light">
+          <div class="card-text"><b class="temp"></b><span class="what"></span></div>
+          <div class="scene small"></div>
+        </div>
+      </div>
+      <pre id="usage"></pre>
+    </section>
+    <form id="controls" class="controls">
+      <fieldset>
+        <legend>Presets</legend>
+        <div id="presets" class="presets"></div>
+      </fieldset>
+      <label>Weather <select name="code"></select></label>
+      <label>Temperature <output name="temp-out"></output><input type="range" name="temp" min="-30" max="42" step="1"></label>
+      <label>Wind <output name="wind-out"></output><input type="range" name="wind" min="0" max="90" step="1"></label>
+      <label>Wind from <output name="dir-out"></output><input type="range" name="windDirection" min="0" max="359" step="1"></label>
+      <label>Place <select name="place"></select></label>
+      <label>Date <input type="date" name="date"></label>
+      <label>Time <output name="time-out"></output><input type="range" name="minutes" min="0" max="1435" step="5"></label>
+      <label class="check"><input type="checkbox" name="motion" checked> Animate</label>
+      <div class="buttons">
+        <button type="button" id="shuffle">New random scene</button>
+        <button type="button" id="now">Now at this place</button>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

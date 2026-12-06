@@ -1,0 +1,109 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { plan, sunTimes, moonPhase, toInstant, fromOpenMeteo } from '../src/weather-scene.js';
+
+const MIN = 60_000;
+const near = (actual, expected, minutes, what) =>
+  assert.ok(Math.abs(actual - expected) <= minutes * MIN, `${what}: ${new Date(actual).toISOString()} vs ${new Date(expected).toISOString()}`);
+const half = () => 0.5;
+const LVIV = { lat: 49.84, lon: 24.03, utcOffset: 7200 };
+const SYDNEY = { lat: -33.87, lon: 151.21, utcOffset: 39600 };
+const TROMSO = { lat: 69.65, lon: 18.96, utcOffset: 3600 };
+
+test('sunTimes: Lviv and Sydney match published times; Tromso has polar night and polar day', () => {
+  const lviv = sunTimes(Date.UTC(2026, 11, 6, 12), LVIV.lat, LVIV.lon);
+  near(lviv.rise, Date.UTC(2026, 11, 6, 6, 6), 3, 'Lviv sunrise');
+  near(lviv.set, Date.UTC(2026, 11, 6, 14, 23), 3, 'Lviv sunset');
+  const sydney = sunTimes(Date.UTC(2026, 11, 21, 3), SYDNEY.lat, SYDNEY.lon);
+  near(sydney.rise, Date.UTC(2026, 11, 20, 18, 41), 6, 'Sydney sunrise');
+  near(sydney.set, Date.UTC(2026, 11, 21, 9, 5), 6, 'Sydney sunset');
+  assert.equal(sunTimes(Date.UTC(2026, 11, 21, 11), TROMSO.lat, TROMSO.lon).polar, 'night');
+  assert.equal(sunTimes(Date.UTC(2026, 5, 21, 11), TROMSO.lat, TROMSO.lon).polar, 'day');
+});
+
+test('moonPhase: a known full moon and new moon', () => {
+  assert.ok(Math.abs(moonPhase(Date.UTC(2024, 0, 25, 17, 54)) - 0.5) < 0.03, 'full moon 25 Jan 2024');
+  const p = moonPhase(Date.UTC(2024, 1, 9, 22, 59));
+  assert.ok(p < 0.03 || p > 0.97, 'new moon 9 Feb 2024');
+});
+
+test('toInstant: Date, unix seconds and ms, zoned ISO, local clock times on the place clock', () => {
+  const ref = Date.UTC(2026, 11, 6, 12);
+  assert.equal(toInstant(new Date(ref)), ref);
+  assert.equal(toInstant(ref / 1000), ref);
+  assert.equal(toInstant(ref), ref);
+  assert.equal(toInstant('2026-12-06T12:00:00Z'), ref);
+  assert.equal(toInstant('2026-12-06T14:00', 0, 7200), ref);
+  assert.equal(toInstant('14:00', ref, 7200), ref, 'the date comes from ref');
+  assert.equal(toInstant('', ref), null);
+  assert.equal(toInstant('soon', ref), null);
+});
+
+test('plan: dawn, day, dusk and night from given sunrise and sunset', () => {
+  const phase = (time) => plan({ ...LVIV, code: 0, sunrise: '2026-12-06T08:06', sunset: '2026-12-06T16:23', time: `2026-12-06T${time}` }, {}, half).phase;
+  assert.equal(phase('08:20'), 'dawn');
+  assert.equal(phase('12:00'), 'day');
+  assert.equal(phase('16:40'), 'dusk');
+  assert.equal(phase('19:00'), 'night');
+  assert.equal(phase('03:00'), 'night');
+});
+
+test('plan: sunrise and sunset worked out when not given; polar night shows the moon at noon', () => {
+  assert.equal(plan({ ...LVIV, time: '2026-12-06T12:00' }, {}, half).phase, 'day');
+  assert.equal(plan({ ...LVIV, time: '2026-12-06T20:00' }, {}, half).body.kind, 'moon');
+  const polar = plan({ ...TROMSO, code: 0, time: '2026-12-21T12:00' }, {}, half);
+  assert.equal(polar.phase, 'night');
+  assert.equal(polar.body.kind, 'moon');
+});
+
+test('plan: the noon sun stands higher in June than in December', () => {
+  const y = (month) => plan({ ...LVIV, code: 0, time: `2026-${month}-15T12:15` }, {}, half).body.y;
+  assert.ok(y('06') < y('12'));
+});
+
+test('plan: the southern hemisphere has its own seasons and sees the moon mirrored', () => {
+  assert.equal(plan({ ...LVIV, time: '2026-12-25T13:00' }, {}, half).season, 'winter');
+  assert.equal(plan({ ...SYDNEY, time: '2026-12-25T13:00' }, {}, half).season, 'summer');
+  assert.equal(plan({ ...SYDNEY, time: '2026-12-25T23:30' }, {}, half).body.mirror, true);
+  assert.equal(plan({ ...LVIV, time: '2026-12-25T23:30' }, {}, half).body.mirror, false);
+});
+
+test('plan: wind from the west blows to the right, from the east to the left', () => {
+  assert.equal(plan({ ...LVIV, wind: 30, windDirection: 270 }, {}, half).sign, 1);
+  assert.equal(plan({ ...LVIV, wind: 30, windDirection: 90 }, {}, half).sign, -1);
+});
+
+test('plan: counts grow with the size and never reach zero for what is there', () => {
+  const rain = (width, height) => plan({ ...LVIV, code: 63, time: '2026-10-10T12:00' }, { width, height }, half);
+  const small = rain(100, 60);
+  const card = rain(290, 128);
+  const wide = rain(870, 384);
+  assert.equal(card.precip.count, 24);
+  assert.ok(small.precip.count >= 1 && small.precip.count < card.precip.count);
+  assert.ok(wide.precip.count > card.precip.count);
+  assert.ok(wide.clouds > card.clouds && small.clouds >= 1);
+});
+
+test('plan: storm with hail, freezing rain, fog, heat, frost, autumn leaves, winter snow on the ground', () => {
+  const base = { ...LVIV, temp: 10, wind: 10, time: '2026-10-10T12:00' };
+  const storm = plan({ ...base, code: 96 }, {}, half);
+  assert.deepEqual([storm.thunder, storm.hail, storm.precip.kind, storm.precip.level], [true, true, 'rain', 3]);
+  assert.equal(plan({ ...base, code: 66 }, {}, half).frost, 3);
+  assert.ok(plan({ ...base, code: 45 }, {}, half).fog > 0);
+  assert.equal(plan({ ...base, code: 0, temp: 30 }, {}, half).heat, true);
+  assert.equal(plan({ ...base, code: 1, temp: -16 }, {}, half).frost, 6);
+  assert.deepEqual(plan({ ...base, code: 1 }, {}, half).extra, { kind: 'leaves', count: 4 });
+  assert.equal(plan({ ...LVIV, temp: -2, code: 73, time: '2026-12-06T12:00' }, {}, half).drifts, true);
+});
+
+test('fromOpenMeteo: the fields of a forecast response', () => {
+  const r = {
+    latitude: 49.84, longitude: 24.03, utc_offset_seconds: 7200,
+    current: { time: '2026-12-06T17:45', temperature_2m: -0.3, wind_speed_10m: 7.6, wind_direction_10m: 250, weather_code: 3 },
+    daily: { sunrise: ['2026-12-06T08:06'], sunset: ['2026-12-06T16:23'] },
+  };
+  assert.deepEqual(fromOpenMeteo(r), {
+    temp: -0.3, wind: 7.6, windDirection: 250, code: 3, sunrise: '2026-12-06T08:06', sunset: '2026-12-06T16:23',
+    lat: 49.84, lon: 24.03, utcOffset: 7200,
+  });
+});
