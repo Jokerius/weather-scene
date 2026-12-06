@@ -23,6 +23,7 @@
   ],
   "scripts": {
     "test": "node --test",
+    "prepublishOnly": "npm test",
     "demo": "node scripts/serve.js"
   },
   "keywords": [
@@ -33,6 +34,12 @@
     "web-component",
     "widget"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jokerius/weather-scene.git"
+  },
+  "homepage": "https://jokerius.github.io/weather-scene/demo/",
+  "bugs": "https://github.com/Jokerius/weather-scene/issues",
   "author": "Oleksiy Leshchenko",
   "license": "MIT"
 }
