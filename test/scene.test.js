@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import path from 'node:path';
-import { plan, sunTimes, moonPhase, toInstant, fromOpenMeteo } from '../src/weather-scene.js';
+import { plan, drawScene, mount, sunTimes, moonPhase, toInstant, fromOpenMeteo } from '../src/weather-scene.js';
 
 const MIN = 60_000;
 const near = (actual, expected, minutes, what) =>
@@ -12,6 +12,39 @@ const half = () => 0.5;
 const LVIV = { lat: 49.84, lon: 24.03, utcOffset: 7200 };
 const SYDNEY = { lat: -33.87, lon: 151.21, utcOffset: 39600 };
 const TROMSO = { lat: 69.65, lon: 18.96, utcOffset: 3600 };
+
+// the few DOM parts drawScene, mount and the element use, so they run here without a browser;
+// `builds` counts replaceChildren, which drawScene calls once per build
+const fakeNode = (props = {}) => ({
+  className: '', innerHTML: '', style: {}, children: [], anims: [], builds: 0, clientWidth: 0, clientHeight: 0,
+  classList: { names: new Set(), add(name) { this.names.add(name); }, remove(name) { this.names.delete(name); } },
+  append(child) { this.children.push(child); },
+  replaceChildren() { this.children = []; this.builds++; },
+  animate() {
+    const a = { playState: 'running', play() { a.playState = 'running'; }, pause() { a.playState = 'paused'; }, cancel() { a.playState = 'idle'; } };
+    this.anims.push(a);
+    return a;
+  },
+  getAnimations() { return [...this.anims, ...this.children.flatMap((c) => c.getAnimations())]; },
+  getRootNode: () => ({}),
+  ...props,
+});
+const parts = (node, cls) => node.children.flatMap((c) => [...(c.className.split(' ').includes(cls) ? [c] : []), ...parts(c, cls)]);
+const useDom = (t) => {
+  const fakes = {
+    document: { createElement: () => fakeNode(), hidden: false, addEventListener() {}, removeEventListener() {} },
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    ResizeObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: class { observe() {} disconnect() {} },
+  };
+  Object.assign(globalThis, fakes);
+  const cleanups = []; // a scene's destroy needs the fakes, so it runs before they go
+  t.after(() => {
+    for (const end of cleanups) end();
+    for (const name of Object.keys(fakes)) delete globalThis[name];
+  });
+  return cleanups;
+};
 
 test('sunTimes: Lviv and Sydney match published times; Tromso has polar night and polar day', () => {
   const lviv = sunTimes(Date.UTC(2026, 11, 6, 12), LVIV.lat, LVIV.lon);
@@ -104,6 +137,15 @@ test('plan: storm with hail, freezing rain, fog, heat, frost, autumn leaves, fir
   assert.equal(plan({ ...LVIV, temp: -2, code: 73, time: '2026-12-06T12:00' }, {}, half).drifts, true);
 });
 
+test('plan: a glow at dawn and dusk under an open sky, rings where rain lands, a shooting star on a clear night', () => {
+  const at = (time, code) => plan({ ...LVIV, code, time, sunrise: '2026-12-06T08:06', sunset: '2026-12-06T16:23' }, {}, half);
+  assert.deepEqual([at('2026-12-06T08:06', 0).glow, at('2026-12-06T16:23', 2).glow], [true, true]);
+  assert.deepEqual([at('2026-12-06T08:06', 3).glow, at('2026-12-06T08:06', 45).glow, at('2026-12-06T12:00', 0).glow], [false, false, false]);
+  assert.deepEqual([63, 53, 73, 0].map((code) => at('2026-12-06T12:00', code).ripples), [6, 2, 0, 0]);
+  assert.equal(at('2026-12-06T23:30', 0).meteor, true);
+  assert.deepEqual([at('2026-12-06T23:30', 2).meteor, at('2026-12-06T23:30', 45).meteor, at('2026-12-06T12:00', 0).meteor], [false, false, false]);
+});
+
 test('fromOpenMeteo: the fields of a forecast response', () => {
   const r = {
     latitude: 49.84, longitude: 24.03, utc_offset_seconds: 7200,
@@ -174,4 +216,58 @@ test('demo server: a folder without its slash redirects; nothing outside demo/ a
   assert.deepEqual(await get('/demo'), [302, '/demo/']);
   assert.deepEqual(await get('/src/element.js'), [200, null]);
   for (const url of ['/.git/config', '/demo-x', '/demo/..%2fpackage.json']) assert.deepEqual(await get(url), [403, null], url);
+});
+
+test('drawScene: rings by rain strength, a glow at a clear dawn, a shooting star on a clear night, nothing at size 0', (t) => {
+  useDom(t);
+  const scene = (c) => {
+    const el = fakeNode({ clientWidth: 290, clientHeight: 128 });
+    drawScene(el, { ...LVIV, ...c }, { random: half });
+    return el;
+  };
+  assert.deepEqual([61, 63, 65].map((code) => parts(scene({ code, time: '2026-12-06T12:00' }), 'ws-ring').length), [4, 6, 8]);
+  const dawn = { sunrise: '2026-12-06T08:06', sunset: '2026-12-06T16:23', time: '2026-12-06T08:06' };
+  assert.deepEqual([0, 3].map((code) => parts(scene({ ...dawn, code }), 'ws-glow').length), [1, 0]);
+  const meteors = parts(scene({ code: 0, time: '2026-12-06T23:30' }), 'ws-meteor');
+  assert.deepEqual([meteors.length, meteors[0].anims.length], [1, 1]);
+  const empty = fakeNode();
+  empty.append(fakeNode());
+  assert.equal(drawScene(empty, LVIV), null);
+  assert.equal(empty.children.length, 1);
+});
+
+test('mount: builds again only when the picture changes; pause, play and destroy', (t) => {
+  const cleanups = useDom(t);
+  const el = fakeNode({ clientWidth: 290, clientHeight: 128 });
+  const scene = mount(el, { ...LVIV, code: 61, time: '2026-12-06T12:00' });
+  cleanups.push(() => scene.destroy());
+  assert.equal(el.builds, 1);
+  scene.update({ temp: 11 }); // nothing drawn depends on 10 C against 11 C
+  assert.equal(el.builds, 1);
+  scene.update({ code: 65 });
+  assert.equal(el.builds, 2);
+  scene.pause();
+  assert.ok(el.getAnimations().every((a) => a.playState === 'paused'));
+  scene.play();
+  assert.ok(el.getAnimations().every((a) => a.playState === 'running'));
+  scene.destroy();
+  assert.deepEqual([el.children.length, el.classList.names.has('ws')], [0, false]);
+});
+
+test('element: attributes changed one after another in one task build the scene once', async (t) => {
+  const cleanups = useDom(t);
+  const { WeatherSceneElement } = await import('../src/element.js');
+  const attrs = { lat: '49.84', lon: '24.03', 'utc-offset': '7200', code: '0', time: '2026-12-06T12:00' };
+  const el = Object.assign(new WeatherSceneElement(), fakeNode({ clientWidth: 290, clientHeight: 128 }), { getAttribute: (name) => attrs[name] ?? null });
+  el.connectedCallback();
+  cleanups.push(() => el.disconnectedCallback());
+  assert.equal(el.builds, 1);
+  for (const [name, value] of [['code', '63'], ['wind', '30'], ['temp', '30']]) {
+    attrs[name] = value;
+    el.attributeChangedCallback();
+  }
+  assert.equal(el.builds, 1);
+  await Promise.resolve();
+  assert.equal(el.builds, 2);
+  assert.equal(parts(el, 'ws-ring').length, 6);
 });

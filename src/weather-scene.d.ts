@@ -41,6 +41,9 @@ export interface Plan {
   heat: boolean;
   drifts: boolean;
   rays: number;
+  glow: boolean;
+  ripples: number;
+  meteor: boolean;
   extra: { kind: 'birds' | 'fireflies' | 'leaves'; count: number } | null;
 }
 

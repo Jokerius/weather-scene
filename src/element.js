@@ -24,8 +24,16 @@ export class WeatherSceneElement extends (globalThis.HTMLElement ?? class {}) {
     this.#scene = null;
   }
 
+  #queued = false;
+
+  // a page often sets several attributes in a row: one update for all of them, not one build each
   attributeChangedCallback() {
-    this.#scene?.update(this.conditions());
+    if (!this.#scene || this.#queued) return;
+    this.#queued = true;
+    queueMicrotask(() => {
+      this.#queued = false;
+      this.#scene?.update(this.conditions());
+    });
   }
 
   /** The conditions the attributes give; a missing attribute is undefined, so removing one takes it off. */

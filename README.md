@@ -4,10 +4,11 @@ A small animated weather scene for a weather card or a dashboard. The sun or the
 real phase) takes the arc it has at that place and time of year. Clouds drift with the wind, rain
 and snow fall at the wind's angle. There is fog, lightning, hail, frost and heat haze, and a sign of
 the season: birds in spring and summer, fireflies on summer nights, falling leaves in autumn, snow
-on the ground in winter. Every build places things at random, so the scene is a little different
-each time.
+on the ground in winter. Dawn and dusk light up the horizon, rain leaves rings on the ground, and a
+clear night has a shooting star now and then. Every build places things at random, so the scene is
+a little different each time.
 
-- No dependencies. About 9 KB gzipped.
+- No dependencies. About 10 KB gzipped, 11 KB with the `<weather-scene>` element.
 - Only transform and opacity animate, through Web Animations, so the browser runs the scene on the
   compositor without repainting. It pauses while the tab is hidden or the scene is off screen, and
   it is a still picture when the system asks for reduced motion.
@@ -108,9 +109,9 @@ CSS variables, set on the element or on any parent:
 
 | Variable | Used for | Default |
 |---|---|---|
-| `--ws-line` | lines, rain, snow, stars | `currentColor` |
+| `--ws-line` | lines, rain, snow, stars, shooting stars, rain rings | `currentColor` |
 | `--ws-faint` | ground line, fog, wind streaks, haze, frost | `--ws-line` at 40% |
-| `--ws-sun` | the sun, fireflies, the mark on the ground | `#f0a830` |
+| `--ws-sun` | the sun, fireflies, the mark on the ground, the glow at dawn and dusk | `#f0a830` |
 | `--ws-moon` | the moon | `--ws-line` |
 | `--ws-bg` | cloud fill: set it to the colour behind the scene | `Canvas` |
 | `--ws-cloud-dark` | rain cloud fill | `--ws-line` at 12% over `--ws-bg` |

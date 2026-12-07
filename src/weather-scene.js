@@ -3,7 +3,8 @@
  * day and season. The sun or the moon (with its real phase) takes the arc it has at this time of
  * year and place, clouds drift with the wind, rain and snow fall at the wind's angle; fog,
  * lightning, hail, frost, heat haze; birds, fireflies, falling leaves or snow on the ground by
- * season. Every build places things at random, so no two scenes are the same.
+ * season; a glow at dawn and dusk, rings where the rain lands, a shooting star on a clear night.
+ * Every build places things at random, so no two scenes are the same.
  *
  * Cost: only transform and opacity of small elements move, through Web Animations, which the
  * browser runs on the compositor without repainting. No canvas, no frame loop.
@@ -192,6 +193,9 @@ export function plan(c = {}, size = {}, rand = Math.random) {
     heat: temp >= 27,
     drifts: season === 'winter' && (temp <= 1 || kind === 'snow'),
     rays: body.kind === 'sun' && baseClouds < 3 ? Math.round(3 + 6 * clamp((temp + 10) / 40)) : 0, // longer on a hot day
+    glow: (phase === 'dawn' || phase === 'dusk') && baseClouds < 4 && !FOG.has(code), // overcast and fog hide it
+    ripples: kind === 'rain' ? scale(2 + 2 * level, wide, 16) : kind === 'drizzle' ? scale(2, wide, 8) : 0,
+    meteor: phase === 'night' && baseClouds <= 1 && !FOG.has(code),
     extra,
   };
 }
@@ -246,13 +250,31 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
   sky.style.width = `${W}px`;
   sky.style.height = `${S}px`;
   const dir = p.sign;
+  const bx = p.body.x * W;
+  const by = p.body.y * S;
+
+  if (p.glow) {
+    // a light at the horizon under the sun at dawn and dusk; it does not move
+    const gw = Math.min(W, Math.max(160, W * 0.6));
+    const glow = add(sky, 'ws-glow', '', bx - gw / 2, S * 0.3);
+    glow.style.width = `${gw}px`;
+    glow.style.height = `${S * 0.7}px`;
+  }
 
   for (let i = 0; i < p.stars; i++) {
     loop(add(sky, 'ws-star', '', r(0, W), r(0, S * 0.7)), [{ opacity: 0.15 }, { opacity: 0.9 }], { duration: r(2000, 6000), direction: 'alternate' });
   }
 
-  const bx = p.body.x * W;
-  const by = p.body.y * S;
+  if (p.meteor) {
+    // a shooting star: it shows for about a second of each 25-40 s loop
+    const side = random() < 0.5 ? -1 : 1;
+    const x = r(0.2, 0.8) * W;
+    const y = r(0.05, 0.35) * S;
+    const rot = ` rotate(${side > 0 ? 20 : 160}deg)`; // along its path of 70 by 25 px
+    const end = { transform: t(x + 70 * side, y + 25, rot), opacity: 0 };
+    loop(add(sky, 'ws-meteor', '', x, y), [{ transform: t(x, y, rot), opacity: 0 }, { opacity: 1, offset: 0.01 }, { ...end, offset: 0.03 }, end], { duration: r(25_000, 40_000) });
+  }
+
   const faint = p.body.faint ? ' faint' : '';
   if (p.body.kind === 'sun') {
     add(sky, `ws-body${faint}`, svg(20, 20, '<circle class="ws-sun" r="6"/>', '-10 -10 20 20'), bx - 10, by - 10);
@@ -324,6 +346,14 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
       const duration = (pr.kind === 'drizzle' ? r(1100, 1500) : [0, r(800, 1000), r(650, 850), r(500, 650)][pr.level]) * slowS;
       loop(add(sky, `ws-drop${pr.kind === 'drizzle' ? ' drizzle' : ''}`), [{ transform: t(x, -12, rot) }, { transform: t(x + dx, S, rot) }], { duration });
     }
+  }
+  for (let i = 0; i < p.ripples; i++) {
+    // a ring on the ground where a drop lands, then a pause before the next one
+    const x = r(0, W - 22);
+    const y = S - 3;
+    const ring = add(el, 'ws-ring', svg(22, 6, '<ellipse cx="11" cy="3" rx="10" ry="2.5" vector-effect="non-scaling-stroke"/>'), x, y);
+    loop(ring, [{ transform: t(x, y, ' scale(0.2)'), opacity: 0.9, easing: 'ease-out' }, { transform: t(x, y, ' scale(1)'), opacity: 0, offset: 0.6 }, { transform: t(x, y, ' scale(1)'), opacity: 0 }],
+      { duration: r(900, 1600) });
   }
   if (pr?.kind === 'snow' || p.hail) {
     const n = p.hail ? Math.max(4, Math.round(pr.count / 5)) : pr.count;
@@ -428,6 +458,9 @@ export const css = `
 .ws-firefly { width: 3px; height: 3px; border-radius: 50%; background: var(--ws-sun, #f0a830); opacity: 0; }
 .ws-drop { width: 1px; height: 10px; background: var(--ws-line, currentColor); opacity: 0.6; }
 .ws-drop.drizzle { height: 5px; opacity: 0.45; }
+.ws-glow { background: radial-gradient(farthest-side at 50% 100%, color-mix(in srgb, var(--ws-sun, #f0a830) 30%, transparent), transparent); }
+.ws-meteor { width: 24px; height: 1px; background: linear-gradient(to right, transparent, var(--ws-line, currentColor)); opacity: 0; }
+.ws-ring { opacity: 0; }
 .ws-streak, .ws-fog { height: 1px; background: var(--ws-faint, color-mix(in srgb, var(--ws-line, currentColor) 40%, transparent)); }
 `;
 
