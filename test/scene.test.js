@@ -341,3 +341,11 @@ test('plan: fog hides the stars, the rays and the birds', () => {
   assert.equal(fog('2026-12-06T23:00').stars, 0);
   assert.deepEqual([fog('2026-07-15T13:00').rays, fog('2026-07-15T13:00').extra], [0, null]);
 });
+
+test('mount: an error in the first draw leaves no clock running', (t) => {
+  useDom(t);
+  const started = t.mock.method(globalThis, 'setInterval');
+  const el = fakeNode({ clientWidth: 290, clientHeight: 128, replaceChildren() { throw new Error('broken'); } });
+  assert.throws(() => mount(el, LVIV), /broken/);
+  assert.equal(started.mock.callCount(), 0);
+});

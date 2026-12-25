@@ -539,12 +539,12 @@ export function mount(el, conditions = {}, { motion: mode = 'auto', styles = tru
     sync();
   });
   const onMotion = () => draw(true);
+  draw(true); // first: if it throws, no clock or listener is left running
   const clock = setInterval(() => { if (toInstant(c.time) == null) draw(); }, 60_000); // plan uses now then
   onResize.observe(el);
   onView.observe(el);
   document.addEventListener('visibilitychange', sync);
   reduce.addEventListener('change', onMotion);
-  draw(true);
   return {
     /** Merges new conditions; redraws only when the picture changes. */
     update(next) {
