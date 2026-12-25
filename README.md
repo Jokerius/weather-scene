@@ -78,7 +78,7 @@ Keep Open-Meteo's default units (Celsius, km/h).
 | `windDirection` | where the wind comes from, degrees; the scene faces the equator, so 270 (west) blows to the left in the north and to the right in the south | random |
 | `code` | WMO weather code, as Open-Meteo returns it: 0 clear to 99 thunderstorm with hail | none: a clear sky |
 | `time` | the moment to show | the clock, followed live |
-| `sunrise`, `sunset` | when the sun rises and sets; used on their own day only | worked out from `lat` and `lon` |
+| `sunrise`, `sunset` | when the sun rises and sets; used on their own day only, and not for a polar day or night | worked out from `lat` and `lon` |
 | `lat` | latitude, north positive; sets the sun's arc, and below 0 the seasons flip and the sun crosses from right to left | 50: set `lat` and `lon` for a place far from 50N, the season and the length of the day come from them |
 | `lon` | longitude, east positive | from `utcOffset` when given, else the browser's time zone |
 | `utcOffset` | the place's UTC offset in seconds, for local clock times | the browser's |

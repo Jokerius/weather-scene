@@ -308,3 +308,13 @@ test('plan: a clock-time sunset after midnight keeps the day a day', () => {
     assert.deepEqual(['00:01', '01:30', '02:50', '06:00', '13:00', '22:00', '23:50'].map(phase), ['dusk', 'night', 'dawn', 'day', 'day', 'day', 'dusk'], `${sunrise} ${sunset}`);
   }
 });
+
+test('plan: the equal or 24 h apart times a forecast gives for a polar night and day', () => {
+  const night = { ...TROMSO, code: 0, sunrise: '2026-12-25T00:00', sunset: '2026-12-25T00:00' };
+  const day = { ...TROMSO, code: 0, sunrise: '2026-06-21T00:00', sunset: '2026-06-22T00:00' };
+  for (const time of ['00:00', '00:20', '12:00', '23:50']) {
+    const [n, d] = [plan({ ...night, time: `2026-12-25T${time}` }, {}, half), plan({ ...day, time: `2026-06-21T${time}` }, {}, half)];
+    assert.deepEqual([n.phase, d.phase], ['night', 'day'], time);
+    assert.ok([n.body.x, n.body.y, d.body.x, d.body.y].every(Number.isFinite), time);
+  }
+});

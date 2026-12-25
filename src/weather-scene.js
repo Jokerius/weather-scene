@@ -124,8 +124,9 @@ export function plan(c = {}, size = {}, rand = Math.random) {
     if (now < set + TWILIGHT_MS) rise -= DAY_MS;
     else set += DAY_MS;
   }
-  const otherDay = rise != null && set != null && Math.abs((rise + set) / 2 - sun.noon) > DAY_MS / 2;
-  if (rise == null || set == null || otherDay) ({ rise, set } = sun); // given times hold for their own day only
+  // given times hold for their own day only; for a polar night or day a forecast gives equal times or 24 h
+  const usable = rise != null && set != null && set > rise && set - rise < DAY_MS && Math.abs((rise + set) / 2 - sun.noon) <= DAY_MS / 2;
+  if (!usable) ({ rise, set } = sun);
 
   let phase;
   let f;

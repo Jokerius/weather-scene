@@ -12,7 +12,7 @@ export interface Conditions {
   code?: number;
   /** The moment to show. Without it the scene follows the clock. */
   time?: Moment;
-  /** Sunrise and sunset, used on their own day only; worked out from lat/lon when not given and on other days. */
+  /** Sunrise and sunset, used on their own day only; worked out from lat/lon when not given, on other days and for a polar day or night. */
   sunrise?: Moment;
   sunset?: Moment;
   /** Latitude in degrees, north positive. Default 50. Sets the sun's arc; below 0 it flips the seasons and the sun crosses from right to left. */
