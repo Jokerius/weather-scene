@@ -243,6 +243,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
   const add = (parent, cls, html = '', x = 0, y = 0) => {
     const e = document.createElement('i');
     e.className = cls;
+    e.setAttribute('aria-hidden', 'true'); // decoration: the page says the weather in text
     e.innerHTML = html;
     e.style.transform = t(x, y);
     parent.append(e);

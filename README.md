@@ -57,6 +57,9 @@ and `el.scene` is the mounted scene (`update`, `redraw`, `pause`, `play`) while 
 A height or `display` from a cascade layer (Tailwind 4 utilities) loses to the element's default: use `h-64!` or a
 rule outside the layer.
 
+The scene is hidden from screen readers: say the weather in text, or give the element `role="img"` and an
+`aria-label`.
+
 ### With Open-Meteo
 
 ```js
