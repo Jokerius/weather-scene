@@ -251,7 +251,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
   };
   const loop = (e, frames, opts) => {
     const a = e.animate(frames, { iterations: Infinity, iterationStart: random(), easing: 'linear', ...opts });
-    if (!motion) a.pause(); // a still picture: each thing stays at a random point of its loop
+    if (!motion) a.pause(); // a still picture: each thing stays at a random point of its loop, the lightning at its brightest
     return a;
   };
 
@@ -307,7 +307,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
   }
 
   if (p.thunder) {
-    const at = random();
+    const at = motion ? random() : 0.92; // a still picture shows the lightning
     const duration = r(6000, 11_000);
     const blink = (k) => [{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: k, offset: 0.92 }, { opacity: 0.15 * k, offset: 0.94 }, { opacity: k, offset: 0.96 }, { opacity: 0 }];
     loop(add(sky, 'ws-flash'), blink(0.07), { duration, iterationStart: at });
