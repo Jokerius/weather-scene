@@ -455,7 +455,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
 export const css = `
 :where(weather-scene:not([hidden])) { display: block; height: 140px; }
 :where([data-ws]) { overflow: hidden; contain: layout paint; pointer-events: none; }
-[data-ws] i { position: absolute; left: 0; top: 0; display: block; }
+[data-ws] i { position: absolute; left: 0; top: 0; display: block; forced-color-adjust: preserve-parent-color; }
 [data-ws] svg { display: block; overflow: visible; fill: none; stroke: var(--ws-line, currentColor); stroke-width: var(--ws-stroke, 1); stroke-linecap: round; stroke-linejoin: round; }
 .ws-sky { overflow: hidden; }
 [data-ws] .ws-sun, .ws-rays svg, [data-ws] .ws-mark { stroke: var(--ws-sun, #f0a830); }
