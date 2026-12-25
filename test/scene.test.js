@@ -324,3 +324,11 @@ test('toInstant: an hour-only zone counts; what it does not understand is null',
   for (const s of ['2026-12-06T12:00+00', '2026-12-06 12:00:00+00', '2026-12-06T14:00+02', '2026-12-06T14:00:00.000+0200', '2026-12-06T12:00Z', '2026-12-06T14:00:00+02:00[Europe/Kyiv]']) assert.equal(toInstant(s, ref, -18000), ref, s);
   for (const v of ['04:17 PM', '25:99', '12:75', '2026-12-06', 1.79e18, '99999999999999999999']) assert.equal(toInstant(v, ref, 7200), null, String(v));
 });
+
+test('mount: an option passed as undefined means its default', (t) => {
+  const cleanups = useDom(t);
+  const el = fakeNode({ clientWidth: 290, clientHeight: 128 });
+  const scene = mount(el, { ...LVIV, code: 61, time: '2026-12-06T12:00' }, { motion: undefined, random: undefined });
+  cleanups.push(() => scene.destroy());
+  assert.ok(el.getAnimations().every((a) => a.playState === 'running'));
+});

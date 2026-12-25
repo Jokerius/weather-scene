@@ -495,9 +495,8 @@ function adoptStyles(root) {
  * options: motion ('auto' follows prefers-reduced-motion, or true/false), styles (adopt the
  * stylesheet, default true), random (a function like Math.random).
  */
-export function mount(el, conditions = {}, options = {}) {
-  const opt = { motion: 'auto', styles: true, random: Math.random, ...options };
-  if (opt.styles) adoptStyles(el.getRootNode());
+export function mount(el, conditions = {}, { motion: mode = 'auto', styles = true, random = Math.random } = {}) {
+  if (styles) adoptStyles(el.getRootNode());
   let c = { ...conditions };
   let key = '';
   let paused = false;
@@ -505,7 +504,7 @@ export function mount(el, conditions = {}, options = {}) {
   let alive = true;
   let resizing;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const motion = () => (opt.motion === 'auto' ? !reduce.matches : Boolean(opt.motion));
+  const motion = () => (mode === 'auto' ? !reduce.matches : Boolean(mode));
   // a destroyed handle leaves the element alone: it may hold a newer scene by now
   const sync = () => { if (alive) setPlaying(el, motion() && !paused && inView && !document.hidden); };
   const draw = (force = false) => {
@@ -517,8 +516,8 @@ export function mount(el, conditions = {}, options = {}) {
     const k = JSON.stringify([{ ...p, body: p.body.kind }, size, motion()]);
     if (!force && k === key) return;
     key = k;
-    if (opt.styles) adoptStyles(el.getRootNode()); // the element may have been attached or moved since mount
-    drawScene(el, c, { motion: motion(), random: opt.random });
+    if (styles) adoptStyles(el.getRootNode()); // the element may have been attached or moved since mount
+    drawScene(el, c, { motion: motion(), random });
     sync();
   };
   // what the key leaves out and an update can change: where the sun or moon stands, its phase, a random wind side
