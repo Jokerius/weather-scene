@@ -1,14 +1,14 @@
 # weather-scene
 
 A small animated weather scene for a weather card or a dashboard. The sun takes the arc
-it has at that place and time of year; the moon has its real phase and crosses the sky from dusk to dawn. Clouds drift with the wind, rain
-and snow fall at the wind's angle. There is fog, lightning, hail, frost and heat haze, and a sign of
+it has at that place and time of year; the moon has its real phase and crosses the sky from dusk to
+dawn. Clouds drift with the wind, rain and snow fall at the wind's angle. There is fog, lightning, hail, frost and heat haze, and a sign of
 the season: birds in spring and summer, fireflies on summer nights, falling leaves in autumn, snow
 on the ground in winter. Dawn and dusk light up the horizon, rain leaves rings on the ground, and a
 clear night has a shooting star now and then. Every build places things at random, so the scene is
 a little different each time.
 
-- No dependencies. About 10 KB gzipped, 11 KB with the `<weather-scene>` element.
+- No dependencies. About 11 KB gzipped, 11.5 KB with the `<weather-scene>` element.
 - Only transform and opacity animate, through Web Animations, so the browser runs the scene on the
   compositor without repainting. It pauses while the tab is hidden or the scene is off screen, and
   it is a still picture when the system asks for reduced motion.
