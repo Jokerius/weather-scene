@@ -211,9 +211,12 @@ function moonPath(p, r) {
   return `M0 ${-r}A${r} ${r} 0 0 ${waxing ? 1 : 0} 0 ${r}A${rx} ${r} 0 0 ${bulgeLeft ? 1 : 0} 0 ${-r}Z`;
 }
 
+// the animations of the scene's parts; one on el itself belongs to the page
+const animations = (el) => el.getAnimations({ subtree: true }).filter((a) => a.effect.target !== el);
+
 /** Pauses or restarts every animation in the scene. */
 export function setPlaying(el, on) {
-  for (const a of el.getAnimations({ subtree: true })) on ? a.play() : a.pause();
+  for (const a of animations(el)) on ? a.play() : a.pause();
 }
 
 /**
@@ -244,7 +247,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
     return a;
   };
 
-  for (const a of el.getAnimations({ subtree: true })) a.cancel();
+  for (const a of animations(el)) a.cancel();
   el.replaceChildren();
   const sky = add(el, 'ws-sky');
   sky.style.width = `${W}px`;
@@ -557,7 +560,7 @@ export function mount(el, conditions = {}, options = {}) {
       onView.disconnect();
       document.removeEventListener('visibilitychange', sync);
       reduce.removeEventListener('change', onMotion);
-      for (const a of el.getAnimations({ subtree: true })) a.cancel();
+      for (const a of animations(el)) a.cancel();
       el.replaceChildren();
       el.classList.remove('ws');
     },

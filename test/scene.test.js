@@ -20,8 +20,8 @@ const fakeNode = (props = {}) => ({
   classList: { names: new Set(), add(name) { this.names.add(name); }, remove(name) { this.names.delete(name); } },
   append(child) { this.children.push(child); },
   replaceChildren() { this.children = []; this.builds++; },
-  animate() {
-    const a = { playState: 'running', play() { a.playState = 'running'; }, pause() { a.playState = 'paused'; }, cancel() { a.playState = 'idle'; } };
+  animate(frames) {
+    const a = { frames, effect: { target: this }, playState: 'running', play() { a.playState = 'running'; }, pause() { a.playState = 'paused'; }, cancel() { a.playState = 'idle'; } };
     this.anims.push(a);
     return a;
   },
@@ -287,4 +287,16 @@ test('update: a new date, place or first wind direction is drawn; a small move i
   assert.equal(builds({ time: '2026-12-06T13:00' }, { time: '2026-12-06T13:45' }), 2, 'the same hour');
   assert.equal(builds({}, { lat: 50.45, lon: 30.52 }), 2, 'a near city');
   assert.equal(builds({}, { lat: 49.8402, lon: 24.0303 }), 1, 'a small move');
+});
+
+test('the page keeps its own animations on the element', (t) => {
+  const cleanups = useDom(t);
+  const el = fakeNode({ clientWidth: 290, clientHeight: 128 });
+  const own = el.animate();
+  const scene = mount(el, { ...LVIV, code: 61, time: '2026-12-06T12:00' });
+  cleanups.push(() => scene.destroy());
+  scene.pause();
+  scene.redraw();
+  scene.destroy();
+  assert.equal(own.playState, 'running');
 });
