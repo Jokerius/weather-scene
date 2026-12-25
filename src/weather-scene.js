@@ -478,7 +478,7 @@ function adoptStyles(root) {
 
 /**
  * Keeps a scene in el (an empty element with a size): redrawn with new random positions when what
- * it shows changes (weather, hour, size, reduced motion), paused while the page is hidden or the
+ * it shows changes (weather, hour, place, date, size, reduced motion), paused while the page is hidden or the
  * scene is off screen. Without conditions.time it follows the clock.
  * options: motion ('auto' follows prefers-reduced-motion, or true/false), styles (adopt the
  * stylesheet, default true), random (a function like Math.random).
@@ -510,6 +510,11 @@ export function mount(el, conditions = {}, options = {}) {
     drawScene(el, c, { motion: motion(), random: opt.random });
     sync();
   };
+  // what the key leaves out and an update can change: where the sun or moon stands, its phase, a random wind side
+  const placed = () => {
+    const { x, y, phase = 0 } = plan(c, {}, () => 0.5).body;
+    return [x, y, phase].map((v) => Math.round(v * 100)).join() + Number.isFinite(c.windDirection);
+  };
   // one redraw once the size stops changing, not one per frame of a window drag
   const onResize = new ResizeObserver(() => {
     clearTimeout(resizing);
@@ -529,8 +534,9 @@ export function mount(el, conditions = {}, options = {}) {
   return {
     /** Merges new conditions; redraws only when the picture changes. */
     update(next) {
+      const from = placed();
       c = { ...c, ...next };
-      draw();
+      draw(placed() !== from);
     },
     /** A new random scene for the same conditions. */
     redraw: () => draw(true),

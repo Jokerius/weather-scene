@@ -101,7 +101,7 @@ The third argument of `mount`:
 
 `mount` returns `update(conditions)`, `redraw()` (a new random scene), `pause()`, `play()` and
 `destroy()`. The scene is redrawn only when the picture changes: another weather type, wind
-strength, temperature band, hour or size.
+strength, temperature band, hour or size, or an `update` that moves the sun or moon (place, date, time).
 
 ## Colours
 

@@ -271,3 +271,20 @@ test('element: attributes changed one after another in one task build the scene 
   assert.equal(el.builds, 2);
   assert.equal(parts(el, 'ws-ring').length, 6);
 });
+
+test('update: a new date, place or first wind direction is drawn; a small move is not', (t) => {
+  const cleanups = useDom(t);
+  const builds = (from, to) => {
+    const el = fakeNode({ clientWidth: 290, clientHeight: 128 });
+    const scene = mount(el, { ...LVIV, code: 0, time: '2026-12-06T12:00', ...from });
+    cleanups.push(() => scene.destroy());
+    scene.update(to);
+    return el.builds;
+  };
+  assert.equal(builds({ time: '2026-12-09T23:00' }, { time: '2026-12-23T23:00' }), 2, 'the moon phase');
+  assert.equal(builds({}, { lat: 30.04, lon: 31.24 }), 2, 'the height of the sun');
+  assert.equal(builds({ code: 2, wind: 10 }, { windDirection: 90 }), 2, 'the first wind direction');
+  assert.equal(builds({ time: '2026-12-06T13:00' }, { time: '2026-12-06T13:45' }), 2, 'the same hour');
+  assert.equal(builds({}, { lat: 50.45, lon: 30.52 }), 2, 'a near city');
+  assert.equal(builds({}, { lat: 49.8402, lon: 24.0303 }), 1, 'a small move');
+});
