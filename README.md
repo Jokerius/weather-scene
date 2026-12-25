@@ -54,6 +54,9 @@ The bare name needs a bundler or an import map. On a server (SSR) the import def
 does not throw. The element is 140 px high by default. Changing an attribute updates the scene,
 and `el.scene` is the mounted scene (`update`, `redraw`, `pause`, `play`) while it is on the page.
 
+A height or `display` from a cascade layer (Tailwind 4 utilities) loses to the element's default: use `h-64!` or a
+rule outside the layer.
+
 ### With Open-Meteo
 
 ```js

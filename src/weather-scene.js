@@ -441,11 +441,12 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
  * The stylesheet. Colours are CSS variables with fallbacks, so they can be set on the element or on
  * any parent: --ws-line (lines, default currentColor), --ws-faint, --ws-sun, --ws-moon, --ws-bg
  * (cloud fill: the colour behind the scene, default Canvas), --ws-cloud-dark, --ws-stroke.
- * The container rules use :where(), so any rule of the page wins over them.
+ * The container rules use :where(), so any rule of the page outside a cascade layer wins over them;
+ * contain makes the element the containing block of its parts, so it needs no position.
  */
 export const css = `
 :where(weather-scene) { display: block; height: 140px; }
-:where([data-ws]) { position: relative; overflow: hidden; contain: layout paint; pointer-events: none; }
+:where([data-ws]) { overflow: hidden; contain: layout paint; pointer-events: none; }
 [data-ws] i { position: absolute; left: 0; top: 0; display: block; }
 [data-ws] svg { display: block; overflow: visible; fill: none; stroke: var(--ws-line, currentColor); stroke-width: var(--ws-stroke, 1); stroke-linecap: round; stroke-linejoin: round; }
 .ws-sky { overflow: hidden; }
