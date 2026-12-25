@@ -221,7 +221,7 @@ export function setPlaying(el, on) {
 
 /**
  * Builds one scene into el (its children are replaced), sized to el. With motion off the scene is a
- * still picture. Returns the plan, or null when el has no size.
+ * still picture. The page needs the css text. Returns the plan, or null when el has no size.
  */
 export function drawScene(el, c = {}, { motion = true, random = Math.random } = {}) {
   const W = el.clientWidth;
@@ -249,6 +249,7 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
 
   for (const a of animations(el)) a.cancel();
   el.replaceChildren();
+  el.setAttribute('data-ws', ''); // the stylesheet's hook; not a class, which a framework may rewrite
   const sky = add(el, 'ws-sky');
   sky.style.width = `${W}px`;
   sky.style.height = `${S}px`;
@@ -444,19 +445,19 @@ export function drawScene(el, c = {}, { motion = true, random = Math.random } = 
  */
 export const css = `
 :where(weather-scene) { display: block; height: 140px; }
-:where(.ws) { position: relative; overflow: hidden; contain: layout paint; pointer-events: none; }
-.ws i { position: absolute; left: 0; top: 0; display: block; }
-.ws svg { display: block; overflow: visible; fill: none; stroke: var(--ws-line, currentColor); stroke-width: var(--ws-stroke, 1); stroke-linecap: round; stroke-linejoin: round; }
+:where([data-ws]) { position: relative; overflow: hidden; contain: layout paint; pointer-events: none; }
+[data-ws] i { position: absolute; left: 0; top: 0; display: block; }
+[data-ws] svg { display: block; overflow: visible; fill: none; stroke: var(--ws-line, currentColor); stroke-width: var(--ws-stroke, 1); stroke-linecap: round; stroke-linejoin: round; }
 .ws-sky { overflow: hidden; }
-.ws .ws-sun, .ws-rays svg, .ws .ws-mark { stroke: var(--ws-sun, #f0a830); }
-.ws .ws-moon { stroke: var(--ws-moon, var(--ws-line, currentColor)); }
-.ws .ws-lit { fill: color-mix(in srgb, var(--ws-moon, var(--ws-line, currentColor)) 30%, transparent); stroke: none; }
+[data-ws] .ws-sun, .ws-rays svg, [data-ws] .ws-mark { stroke: var(--ws-sun, #f0a830); }
+[data-ws] .ws-moon { stroke: var(--ws-moon, var(--ws-line, currentColor)); }
+[data-ws] .ws-lit { fill: color-mix(in srgb, var(--ws-moon, var(--ws-line, currentColor)) 30%, transparent); stroke: none; }
 .ws-body.faint { opacity: 0.35; }
-.ws .ws-cloud-shape { fill: var(--ws-bg, Canvas); }
-.ws .ws-cloud-shape.dark { fill: var(--ws-cloud-dark, color-mix(in srgb, var(--ws-line, currentColor) 12%, var(--ws-bg, Canvas))); }
+[data-ws] .ws-cloud-shape { fill: var(--ws-bg, Canvas); }
+[data-ws] .ws-cloud-shape.dark { fill: var(--ws-cloud-dark, color-mix(in srgb, var(--ws-line, currentColor) 12%, var(--ws-bg, Canvas))); }
 .ws-bolt svg { stroke-width: 1.5; }
 .ws-flash { width: 100%; height: 100%; background: var(--ws-line, currentColor); opacity: 0; }
-.ws .ws-axis, .ws-haze svg, .ws-frost svg { stroke: var(--ws-faint, color-mix(in srgb, var(--ws-line, currentColor) 40%, transparent)); }
+[data-ws] .ws-axis, .ws-haze svg, .ws-frost svg { stroke: var(--ws-faint, color-mix(in srgb, var(--ws-line, currentColor) 40%, transparent)); }
 .ws-star, .ws-flake, .ws-hail { width: 2px; height: 2px; border-radius: 50%; background: var(--ws-line, currentColor); }
 .ws-firefly { width: 3px; height: 3px; border-radius: 50%; background: var(--ws-sun, #f0a830); opacity: 0; }
 .ws-drop { width: 1px; height: 10px; background: var(--ws-line, currentColor); opacity: 0.6; }
@@ -489,7 +490,6 @@ function adoptStyles(root) {
 export function mount(el, conditions = {}, options = {}) {
   const opt = { motion: 'auto', styles: true, random: Math.random, ...options };
   if (opt.styles) adoptStyles(el.getRootNode());
-  el.classList.add('ws');
   let c = { ...conditions };
   let key = '';
   let paused = false;
@@ -562,7 +562,7 @@ export function mount(el, conditions = {}, options = {}) {
       reduce.removeEventListener('change', onMotion);
       for (const a of animations(el)) a.cancel();
       el.replaceChildren();
-      el.classList.remove('ws');
+      el.removeAttribute('data-ws');
     },
   };
 }

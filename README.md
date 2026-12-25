@@ -120,7 +120,8 @@ CSS variables, set on the element or on any parent:
 ## Lower level
 
 - `plan(conditions, { width, height })` says what a scene of that size shows, without the DOM.
-- `drawScene(el, conditions, { motion, random })` builds one scene and returns its plan.
+- `drawScene(el, conditions, { motion, random })` builds one scene and returns its plan; the page needs the
+  `css` text.
 - `setPlaying(el, on)` pauses or restarts every animation of a scene.
 - `sunTimes(time, lat, lon)` and `moonPhase(time)`, with `time` a `Date` or milliseconds;
   `toInstant(value)`, and `css`, the stylesheet text.

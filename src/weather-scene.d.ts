@@ -67,6 +67,7 @@ export interface Scene {
 }
 
 export function mount(el: HTMLElement, conditions?: Conditions, options?: MountOptions): Scene;
+/** Builds one scene into el; the page needs the css text (mount adds it by itself). */
 export function drawScene(el: HTMLElement, conditions?: Conditions, options?: { motion?: boolean; random?: () => number }): Plan | null;
 export function plan(conditions?: Conditions, size?: { width?: number; height?: number }, random?: () => number): Plan;
 export function setPlaying(el: HTMLElement, on: boolean): void;

@@ -17,7 +17,7 @@ const TROMSO = { lat: 69.65, lon: 18.96, utcOffset: 3600 };
 // `builds` counts replaceChildren, which drawScene calls once per build
 const fakeNode = (props = {}) => ({
   className: '', innerHTML: '', style: {}, children: [], anims: [], builds: 0, clientWidth: 0, clientHeight: 0,
-  classList: { names: new Set(), add(name) { this.names.add(name); }, remove(name) { this.names.delete(name); } },
+  attrs: {}, setAttribute(name, value) { this.attrs[name] = value; }, removeAttribute(name) { delete this.attrs[name]; },
   append(child) { this.children.push(child); },
   replaceChildren() { this.children = []; this.builds++; },
   animate(frames) {
@@ -241,7 +241,7 @@ test('mount: builds again only when the picture changes; pause, play and destroy
   const el = fakeNode({ clientWidth: 290, clientHeight: 128 });
   const scene = mount(el, { ...LVIV, code: 61, time: '2026-12-06T12:00' });
   cleanups.push(() => scene.destroy());
-  assert.equal(el.builds, 1);
+  assert.deepEqual([el.builds, 'data-ws' in el.attrs], [1, true]);
   scene.update({ temp: 11 }); // nothing drawn depends on 10 C against 11 C
   assert.equal(el.builds, 1);
   scene.update({ code: 65 });
@@ -251,7 +251,7 @@ test('mount: builds again only when the picture changes; pause, play and destroy
   scene.play();
   assert.ok(el.getAnimations().every((a) => a.playState === 'running'));
   scene.destroy();
-  assert.deepEqual([el.children.length, el.classList.names.has('ws')], [0, false]);
+  assert.deepEqual([el.children.length, 'data-ws' in el.attrs], [0, false]);
 });
 
 test('element: attributes changed one after another in one task build the scene once', async (t) => {
