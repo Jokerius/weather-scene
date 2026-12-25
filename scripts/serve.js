@@ -9,6 +9,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const port = Number(process.env.PORT ?? 8080); // 0: any free port
 
 const server = http.createServer(async (req, res) => {
+  if (!URL.canParse(req.url, 'http://localhost')) return res.writeHead(400).end('bad url'); // "//"
   const { pathname } = new URL(req.url, 'http://localhost');
   if (pathname === '/') return res.writeHead(302, { location: '/demo/' }).end();
   let file;

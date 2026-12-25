@@ -2,6 +2,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import http from 'node:http';
 import path from 'node:path';
 import { plan, drawScene, mount, sunTimes, moonPhase, toInstant, fromOpenMeteo } from '../src/weather-scene.js';
 
@@ -215,6 +216,8 @@ test('demo server: a folder without its slash redirects; nothing outside demo/ a
   assert.deepEqual(await get('/'), [302, '/demo/']);
   assert.deepEqual(await get('/demo'), [302, '/demo/']);
   assert.deepEqual(await get('/src/element.js'), [200, null]);
+  const status = await new Promise((resolve, reject) => { http.get(`${base.slice(0, -1)}//`, (r) => { r.resume(); resolve(r.statusCode); }).on('error', reject); });
+  assert.equal(status, 400);
   for (const url of ['/.git/config', '/demo-x', '/demo/..%2fpackage.json']) assert.deepEqual(await get(url), [403, null], url);
 });
 
