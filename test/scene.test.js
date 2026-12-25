@@ -318,3 +318,9 @@ test('plan: the equal or 24 h apart times a forecast gives for a polar night and
     assert.ok([n.body.x, n.body.y, d.body.x, d.body.y].every(Number.isFinite), time);
   }
 });
+
+test('toInstant: an hour-only zone counts; what it does not understand is null', () => {
+  const ref = Date.UTC(2026, 11, 6, 12);
+  for (const s of ['2026-12-06T12:00+00', '2026-12-06 12:00:00+00', '2026-12-06T14:00+02', '2026-12-06T14:00:00.000+0200', '2026-12-06T12:00Z', '2026-12-06T14:00:00+02:00[Europe/Kyiv]']) assert.equal(toInstant(s, ref, -18000), ref, s);
+  for (const v of ['04:17 PM', '25:99', '12:75', '2026-12-06', 1.79e18, '99999999999999999999']) assert.equal(toInstant(v, ref, 7200), null, String(v));
+});

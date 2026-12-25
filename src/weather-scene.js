@@ -77,11 +77,12 @@ function parts(ms, offset) {
 export function toInstant(v, ref = Date.now(), offset = null) {
   if (v == null || v === '') return null;
   if (v instanceof Date) return num(v.getTime(), null);
-  if (typeof v === 'number') return num(v < 1e11 ? v * 1000 : v, null);
-  const s = String(v).trim();
+  if (typeof v === 'number') return num(new Date(v < 1e11 ? v * 1000 : v).getTime(), null);
+  const s = String(v).trim().replace(/\[.*\]$/, ''); // Temporal prints the zone's name in brackets at the end
   if (/^\d+$/.test(s)) return toInstant(Number(s)); // an attribute holds unix seconds or ms as text
-  if (/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(s)) return num(Date.parse(s), null);
-  const m = /^(?:(\d{4})-(\d\d)-(\d\d)[T ])?(\d\d?):(\d\d)/.exec(s);
+  const iso = s.replace(/(:\d\d\S*[+-]\d\d)$/, '$1:00'); // a zone may be hours only: +02
+  if (/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(iso)) return num(Date.parse(iso), null);
+  const m = /^(?:(\d{4})-(\d\d)-(\d\d)[T ])?([01]?\d|2[0-4]):([0-5]\d)(?::\d\d(?:\.\d+)?)?$/.exec(s);
   if (!m) return null;
   const p = parts(ref, offset);
   const [y, mo, d] = m[1] ? [Number(m[1]), Number(m[2]) - 1, Number(m[3])] : [p.y, p.mo, p.d];
