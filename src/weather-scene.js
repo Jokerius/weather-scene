@@ -119,6 +119,11 @@ export function plan(c = {}, size = {}, rand = Math.random) {
   const sun = sunTimes(now, lat, lon);
   let rise = toInstant(c.sunrise, now, offset);
   let set = toInstant(c.sunset, now, offset);
+  if (rise != null && set != null && set < rise) {
+    // clock times with the sunset after midnight: the two belong to different calendar days
+    if (now < set + TWILIGHT_MS) rise -= DAY_MS;
+    else set += DAY_MS;
+  }
   const otherDay = rise != null && set != null && Math.abs((rise + set) / 2 - sun.noon) > DAY_MS / 2;
   if (rise == null || set == null || otherDay) ({ rise, set } = sun); // given times hold for their own day only
 

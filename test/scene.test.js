@@ -300,3 +300,11 @@ test('the page keeps its own animations on the element', (t) => {
   scene.destroy();
   assert.equal(own.playState, 'running');
 });
+
+test('plan: a clock-time sunset after midnight keeps the day a day', () => {
+  const REYKJAVIK = { lat: 64.15, lon: -21.94, utcOffset: 0, code: 0 };
+  for (const [sunrise, sunset] of [['02:54', '00:03'], ['02:55', '00:04'], ['02:57', '00:02']]) {
+    const phase = (time) => plan({ ...REYKJAVIK, sunrise, sunset, time: `2026-06-21T${time}` }, {}, half).phase;
+    assert.deepEqual(['00:01', '01:30', '02:50', '06:00', '13:00', '22:00', '23:50'].map(phase), ['dusk', 'night', 'dawn', 'day', 'day', 'day', 'dusk'], `${sunrise} ${sunset}`);
+  }
+});
