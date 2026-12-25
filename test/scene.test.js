@@ -349,3 +349,70 @@ test('mount: an error in the first draw leaves no clock running', (t) => {
   assert.throws(() => mount(el, LVIV), /broken/);
   assert.equal(started.mock.callCount(), 0);
 });
+
+test('drawScene: every weather layer makes its parts, with no NaN in a part', (t) => {
+  useDom(t);
+  const layers = {
+    'ws-bolt': { code: 95 }, 'ws-hail': { code: 96 }, 'ws-flake': { code: 73, temp: -3 }, 'ws-fog': { code: 45 }, 'ws-frost': { code: 0, temp: -16 },
+    'ws-drop': { code: 55 }, 'ws-streak': { code: 0, wind: 40 }, 'ws-haze': { code: 0, temp: 30 }, 'ws-leaf': { code: 1, time: '2026-10-10T12:00' },
+    'ws-bird': { code: 0, time: '2026-07-15T12:00' }, 'ws-firefly': { code: 0, temp: 20, time: '2026-07-15T23:30' },
+  };
+  const snowy = fakeNode({ clientWidth: 290, clientHeight: 128 });
+  drawScene(snowy, { ...LVIV, time: '2026-12-06T12:00', code: 73, temp: -3 });
+  assert.match(parts(snowy, 'ws-ground')[0].innerHTML, /ws-drift/);
+  const all = (node) => [node, ...node.children.flatMap(all)];
+  for (const [cls, c] of Object.entries(layers)) for (const motion of [true, false]) {
+    const el = fakeNode({ clientWidth: 290, clientHeight: 128 });
+    drawScene(el, { ...LVIV, time: '2026-12-06T12:00', ...c }, { motion });
+    assert.ok(parts(el, cls).length > 0, cls);
+    for (const node of all(el)) assert.doesNotMatch(`${node.innerHTML} ${node.style.transform ?? ''} ${node.anims.flatMap((a) => a.frames.flatMap((f) => Object.values(f))).join(' ')}`, /NaN|undefined/, cls);
+  }
+});
+
+test('mount: the clock, a resize, scrolling away and reduced motion', (t) => {
+  const cleanups = useDom(t);
+  const seen = {};
+  const observer = (name) => class { constructor(fn) { seen[name] = fn; } observe() {} disconnect() {} };
+  Object.assign(globalThis, { ResizeObserver: observer('resize'), IntersectionObserver: observer('view'), matchMedia: () => seen.media });
+  seen.media = { matches: false, addEventListener: (_, fn) => { seen.motion = fn; }, removeEventListener() {} };
+  mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'], now: Date.UTC(2026, 11, 6, 9, 58) });
+  t.after(() => mock.timers.reset());
+  const el = fakeNode({ clientWidth: 290, clientHeight: 128 });
+  const scene = mount(el, { ...LVIV, code: 61 });
+  cleanups.unshift(() => scene.destroy());
+  const states = () => [...new Set(el.getAnimations().map((a) => a.playState))].join();
+  mock.timers.tick(60_000);
+  assert.equal(el.builds, 1, 'the same hour');
+  mock.timers.tick(60_000);
+  assert.equal(el.builds, 2, 'a new hour');
+  el.clientWidth = 400;
+  for (let i = 0; i < 5; i++) { seen.resize(); mock.timers.tick(50); }
+  assert.equal(el.builds, 2, 'the size still changes');
+  mock.timers.tick(100);
+  assert.equal(el.builds, 3, 'one build for the whole resize');
+  seen.view([{ isIntersecting: false }]);
+  assert.equal(states(), 'paused');
+  scene.redraw();
+  assert.equal(states(), 'paused', 'a redraw off screen stays paused');
+  seen.view([{ isIntersecting: true }]);
+  assert.equal(states(), 'running');
+  seen.media.matches = true;
+  seen.motion();
+  assert.equal(states(), 'paused', 'reduced motion is a still picture');
+  const cleared = t.mock.method(globalThis, 'clearInterval');
+  scene.destroy();
+  assert.equal(cleared.mock.callCount(), 1, 'the clock stops');
+  cleared.mock.restore(); // before the timers are reset, or later tests keep the fake one
+  const builds = el.builds;
+  mock.timers.tick(3_600_000);
+  assert.equal(el.builds, builds, 'nothing runs after destroy');
+});
+
+test('plan: the limits the README states', () => {
+  const at = (c) => plan({ ...LVIV, code: 0, time: '2026-12-06T12:00', ...c }, {}, half);
+  assert.deepEqual([-4.9, -5].map((temp) => at({ temp }).frost), [0, 3]);
+  assert.deepEqual([1.1, 1].map((temp) => at({ temp }).drifts), [false, true]);
+  assert.deepEqual([26.9, 27].map((temp) => at({ temp }).heat), [false, true]);
+  assert.deepEqual([11.9, 12].map((temp) => at({ temp, time: '2026-07-15T23:30' }).extra?.kind), [undefined, 'fireflies']);
+  assert.deepEqual([19.9, 20].map((wind) => at({ wind }).streaks), [0, 3]);
+});
