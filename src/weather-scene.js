@@ -476,14 +476,17 @@ export const css = `
 .ws-streak, .ws-fog { height: 1px; background: var(--ws-faint, color-mix(in srgb, var(--ws-line, currentColor) 40%, transparent)); }
 `;
 
-let sheet = null;
+const sheets = new WeakMap(); // a constructed stylesheet works only in the document that made it
 
 // A constructed stylesheet is not an inline style, so a strict content security policy allows it.
 function adoptStyles(root) {
   if (!root || !('adoptedStyleSheets' in root)) return;
+  const doc = root.ownerDocument ?? root;
+  let sheet = sheets.get(doc);
   if (!sheet) {
-    sheet = new CSSStyleSheet();
+    sheet = new doc.defaultView.CSSStyleSheet();
     sheet.replaceSync(css);
+    sheets.set(doc, sheet);
   }
   if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
 }
@@ -514,9 +517,9 @@ export function mount(el, conditions = {}, { motion: mode = 'auto', styles = tru
     // the whole plan except where the sun or moon stands, which moves every minute; the fixed random
     // keeps a random wind side or bird count from counting as a change
     const k = JSON.stringify([{ ...p, body: p.body.kind }, size, motion()]);
+    if (styles) adoptStyles(el.getRootNode()); // the element may have been attached or moved since mount
     if (!force && k === key) return;
     key = k;
-    if (styles) adoptStyles(el.getRootNode()); // the element may have been attached or moved since mount
     drawScene(el, c, { motion: motion(), random });
     sync();
   };
