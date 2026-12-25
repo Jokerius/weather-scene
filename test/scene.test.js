@@ -332,3 +332,9 @@ test('mount: an option passed as undefined means its default', (t) => {
   cleanups.push(() => scene.destroy());
   assert.ok(el.getAnimations().every((a) => a.playState === 'running'));
 });
+
+test('plan: fog hides the stars, the rays and the birds', () => {
+  const fog = (time) => plan({ ...LVIV, code: 45, time }, {}, half);
+  assert.equal(fog('2026-12-06T23:00').stars, 0);
+  assert.deepEqual([fog('2026-07-15T13:00').rays, fog('2026-07-15T13:00').extra], [0, null]);
+});

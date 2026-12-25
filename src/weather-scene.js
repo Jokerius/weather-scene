@@ -171,7 +171,7 @@ export function plan(c = {}, size = {}, rand = Math.random) {
   const sign = windFrom != null ? ((Math.sin(windFrom * RAD) > 0) === (lat >= 0) ? 1 : -1) : rand() < 0.5 ? -1 : 1;
 
   let extra = null;
-  if ((season === 'spring' || season === 'summer') && phase === 'day' && !kind && baseClouds <= 2) {
+  if ((season === 'spring' || season === 'summer') && phase === 'day' && !kind && baseClouds <= 2 && !FOG.has(code)) {
     extra = { kind: 'birds', count: scale(1 + Math.floor(rand() * 3), wide, 6) };
   } else if (season === 'summer' && phase === 'night' && !kind && temp >= 12) {
     extra = { kind: 'fireflies', count: scale(7, area, 24) };
@@ -179,7 +179,7 @@ export function plan(c = {}, size = {}, rand = Math.random) {
     extra = { kind: 'leaves', count: scale(Math.min(8, 2 + wind * 2), area, 20) };
   }
 
-  const baseStars = baseClouds > 2 ? 0 : phase === 'night' ? (season === 'winter' ? 16 : 11) - baseClouds * 4 : phase === 'day' ? 0 : 4;
+  const baseStars = baseClouds > 2 || FOG.has(code) ? 0 : phase === 'night' ? (season === 'winter' ? 16 : 11) - baseClouds * 4 : phase === 'day' ? 0 : 4;
   const basePrecip = kind === 'snow' ? 6 + 8 * level : (kind === 'rain' ? 4 : 2) + 10 * level;
   const baseFrost = FREEZING.has(code) ? 3 : temp <= -15 ? 6 : temp <= -5 ? 3 : 0;
   return {
@@ -199,7 +199,7 @@ export function plan(c = {}, size = {}, rand = Math.random) {
     frost: scale(baseFrost, wide, 10),
     heat: temp >= 27,
     drifts: season === 'winter' && (temp <= 1 || kind === 'snow'),
-    rays: body.kind === 'sun' && baseClouds < 3 ? Math.round(3 + 6 * clamp((temp + 10) / 40)) : 0, // longer on a hot day
+    rays: body.kind === 'sun' && baseClouds < 3 && !FOG.has(code) ? Math.round(3 + 6 * clamp((temp + 10) / 40)) : 0, // longer on a hot day
     glow: (phase === 'dawn' || phase === 'dusk') && baseClouds < 4 && !FOG.has(code), // overcast and fog hide it
     ripples: kind === 'rain' ? scale(2 + 2 * level, wide, 16) : kind === 'drizzle' ? scale(2, wide, 8) : 0,
     meteor: phase === 'night' && baseClouds <= 1 && !FOG.has(code),
