@@ -1,7 +1,7 @@
 # weather-scene
 
-A small animated weather scene for a weather card or a dashboard. The sun or the moon (with its
-real phase) takes the arc it has at that place and time of year. Clouds drift with the wind, rain
+A small animated weather scene for a weather card or a dashboard. The sun takes the arc
+it has at that place and time of year; the moon has its real phase and crosses the sky from dusk to dawn. Clouds drift with the wind, rain
 and snow fall at the wind's angle. There is fog, lightning, hail, frost and heat haze, and a sign of
 the season: birds in spring and summer, fireflies on summer nights, falling leaves in autumn, snow
 on the ground in winter. Dawn and dusk light up the horizon, rain leaves rings on the ground, and a
@@ -51,8 +51,12 @@ import 'weather-scene/element'; // in your own module script
 ```
 
 The bare name needs a bundler or an import map. On a server (SSR) the import defines nothing and
-does not throw. The element is 140 px high by default. Changing an attribute updates the scene,
-and `el.scene` is the mounted scene (`update`, `redraw`, `pause`, `play`) while it is on the page.
+does not throw. The element is 140 px high by default. The attributes are the conditions
+below in kebab-case (`wind-direction`, `utc-offset`). Changing one updates the scene from all the attributes, so use
+either attributes or `el.scene.update()`, not both; `el.scene` is the mounted scene (`update`, `redraw`, `pause`, `play`) while it is on the page.
+
+The element takes no space until its script has run. To keep the page from moving, reserve it in your own CSS:
+`:where(weather-scene:not([hidden])) { display: block; height: 140px }`.
 
 A height or `display` from a cascade layer (Tailwind 4 utilities) loses to the element's default: use `h-64!` or a
 rule outside the layer.
@@ -106,7 +110,7 @@ The third argument of `mount`:
 | `random` | a function like `Math.random`, for a repeatable scene | `Math.random` |
 
 `mount` returns `update(conditions)`, `redraw()` (a new random scene), `pause()`, `play()` and
-`destroy()`. The scene is redrawn only when the picture changes: another weather type, wind
+`destroy()`. Call `destroy()` when you remove the element from the page; `<weather-scene>` does it by itself. The scene is redrawn only when the picture changes: another weather type, wind
 strength, temperature band, hour or size, or an `update` that moves the sun or moon (place, date, time).
 
 ## Colours
@@ -121,7 +125,7 @@ CSS variables, set on the element or on any parent:
 | `--ws-moon` | the moon | `--ws-line` |
 | `--ws-bg` | cloud fill: set it to the colour behind the scene | `Canvas` |
 | `--ws-cloud-dark` | rain cloud fill | `--ws-line` at 12% over `--ws-bg` |
-| `--ws-stroke` | line width | `1` |
+| `--ws-stroke` | line width of the drawn shapes; rain, wind streaks, fog lines and shooting stars stay 1 px, lightning 1.5 | `1` |
 
 ## Lower level
 

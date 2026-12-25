@@ -1,7 +1,7 @@
 /**
  * weather-scene: a small animated weather scene from the temperature, wind, weather code, time of
- * day and season. The sun or the moon (with its real phase) takes the arc it has at this time of
- * year and place, clouds drift with the wind, rain and snow fall at the wind's angle; fog,
+ * day and season. The sun takes the arc it has at this time of year and place, the moon (with its
+ * real phase) crosses the sky from dusk to dawn, clouds drift with the wind, rain and snow fall at the wind's angle; fog,
  * lightning, hail, frost, heat haze; birds, fireflies, falling leaves or snow on the ground by
  * season; a glow at dawn and dusk, rings where the rain lands, a shooting star on a clear night.
  * Every build places things at random, so no two scenes are the same.
